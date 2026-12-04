@@ -21,7 +21,7 @@ A chosen-text study: plant pages whose content is known, force them out, and com
 
     Real pages come from Linux host files (programs, libraries, Python sources, documentation), are distinct and are never one repeated byte.
 
-2. `run_ct.sh RUNTAG` on the WinLab host: `winlab run begin`, the kit server (`ct_server.py`), then in the guest `ct.ps1 plant`, which streams the blob from the host straight into one committed private memory region (no file in the guest, one small reused buffer), reports SHA-256 of every 64th page read back from that region, empties its own working set and stays alive. A separate memory-hog script, `go.ps1 hog` (not in this repository), then fills memory to a 150 MB floor and holds. `winlab acquire pressure`, then `winlab run end` gives `post` and `post-shutdown`. `--mcoff` is the control run: `ct.ps1 arm` turns memory compression off and registers a startup task, the guest restarts, and the task plants and starts the hog with nobody signed in.
+2. `run_ct.sh RUNTAG` on the WinLab host: `winlab run begin`, the kit server (`ct_server.py`), then in the guest `ct.ps1 plant`, which streams the blob from the host straight into one committed private memory region (no file in the guest, one small reused buffer), reports SHA-256 of every 64th page read back from that region, empties its own working set and stays alive. A separate memory-hog script, `go.ps1 hog` (not in this repository), then fills memory to a 150 MB floor and holds. `winlab acquire pressure`, then `winlab run end` gives `post` and `post-shutdown`. `--mcoff` is the control run: memory compression is turned off, the guest restarts and signs itself in, and the run proceeds as usual. `--mcoff=task` is the same control with nobody signed in.
 
 3. `pf_extract.sh RUN_ID RUNTAG` copies `pagefile.sys` out of each point's frozen disk (qemu-nbd read-only, Sleuth Kit) and records its size and SHA-256.
 
@@ -47,7 +47,7 @@ A chosen-text study: plant pages whose content is known, force them out, and com
 
 ## Findings (2026-12-04)
 
-Scope of every statement below: one KVM guest, Windows 11 25H2 build 26200.6584, 8 GiB of memory, memory compression on unless stated, a 1.92 GiB pagefile, a store grown fresh in each run by one 129 MiB region emptied at once. Three seeded runs and one control. Nothing here was tested on another build, another machine, or a store that has been in use for hours.
+Scope of every statement below: one KVM guest, Windows 11 25H2 build 26200.6584, 8 GiB of memory, memory compression on unless stated, a 1.92 GiB pagefile, a store grown fresh in each run by one 129 MiB region emptied at once. Three seeded runs and two control runs. Nothing here was tested on another build, another machine, or a store that has been in use for hours.
 
 ### Runs
 
@@ -56,11 +56,12 @@ Scope of every statement below: one KVM guest, Windows 11 25H2 build 26200.6584,
 | CTA001 | format inferred from this run | 24,575 of 24,576 | 19,336 | 5,201 | 18 | 20 (7 partial, 13 no start) |
 | CTB002 | new seed; test of the frozen carver 0.1.0 | 24,576 of 24,576 | 19,380 | 5,196 | 0 | 0 |
 | CTD004 | new seed; test of the frozen carver 0.2.0 | 24,576 of 24,576 | 19,383 | 5,181 | 5 | 7 (1 partial, 6 no start) |
-| CTE005 | control, memory compression off | 24,576 of 24,576 | 0 | 24,576 | 0 | 0 |
+| CTE005 | control, memory compression off, nobody signed in (startup task) | 24,576 of 24,576 | 0 | 24,576 | 0 | 0 |
+| CTF006 | control, memory compression off, lab user signed in as in the other runs | 24,576 of 24,576 | 0 | 24,576 | 0 | 0 |
 
-CTC003, the first attempt at the control, is void: the guest stopped at its sign-in screen after the restart and planted nothing. "No start" means the marker is there and no block start in front of it decodes; reading that as a block cut at a 4 KiB boundary is an inference. The 7 partial blocks all stop at a 4 KiB boundary of the file.
+CTC003, the first attempt at the control, is void: the guest stopped at a sign-in screen after the restart and planted nothing (the cause is under "Repeating it"). "No start" means the marker is there and no block start in front of it decodes; reading that as a block cut at a 4 KiB boundary is an inference. The 7 partial blocks all stop at a 4 KiB boundary of the file.
 
-In each of the three runs the pagefile extracted after a clean shutdown has the same SHA-256 as the one extracted under pressure. The baseline pagefile is all zero bytes (2,013,265,920 of them) and has the same SHA-256 in every run.
+In each of the three seeded runs, and in CTF006, the pagefile extracted after a clean shutdown has the same SHA-256 as the one extracted under pressure (CTE005 has no post-shutdown point). The baseline pagefile is all zero bytes (2,013,265,920 of them) and has the same SHA-256 in every run.
 
 ### The format
 
@@ -72,7 +73,7 @@ Read off 58,099 planted blocks (19,336, 19,380 and 19,383) that each decode byte
 - The compressed length ran from 37 to 3,983 bytes.
 - A page that does not compress enough is stored plain, 4096 bytes, at a multiple of 16: 15,578 of 15,578 plain pages (5,201, 5,196 and 5,181). Only 655 of them sit at a multiple of 4096. Every fully random page was plain. A random page with a zero tail of 128 bytes or less was plain in every case (1,597, 1,632 and 1,619 pages); with a zero tail of 256 bytes it was compressed in every case (216, 188 and 200 pages). The cutoff is somewhere between; it was not pinned.
 - 42 percent of the blocks (8,103, 8,107 and 8,009) cross a 4 KiB boundary of the file and still decode, so the store's pages were mostly in order in the pagefile.
-- With memory compression off, all 24,576 marker pages were in the pagefile in plain form at multiples of 4096, and none in compressed form.
+- With memory compression off, all 24,576 marker pages were in the pagefile in plain form at multiples of 4096, and none in compressed form, in both control runs.
 
 What sits between two located blocks that are neighbors in the file, every pair counted:
 
@@ -142,8 +143,11 @@ Controls:
 |---|---|---|
 | Baseline (`pre`) pagefile, each run | 2,013,265,920 (all zero) | 0 |
 | Pagefile of the compression-off run CTE005, offsets on the 16-byte unit | 6,607,466,496 | 0 |
+| Pagefile of the compression-off run CTF006, offsets on the 16-byte unit | 2,013,265,920 | 1, and 1 more overlapping it; neither strict |
 | CTD004 pagefile, offsets 1 modulo 16 | 2,013,265,920 | 352 |
 | CTD004 pagefile, offsets 8 modulo 16 | 2,013,265,920 | 132 |
+
+The one false decode in CTF006 is a real case of data that is not a store block: a page of Windows' own that holds seventeen `FF` bytes and then `01` at a 4 KiB offset. Read as LZ4 that is a single token saying "4096 literals follow", so the next 4096 bytes come out as a page (compressed length 4,114). The second row is the same pattern 96 bytes later. Both fail the strict flag on length; no non-overlapping row in the compression-on runs has a length of 4096 or more.
 
 The off-unit decodes are almost all shadows of real blocks, not decodes of data that holds no block: the decoder enters a real LZ4 stream late, falls into step with it and runs to its end. Of the 352 at offset 1, 54 start inside a marker-located block (47 of them end exactly where that block ends), 296 start inside some other carved block (not verifiable) and 2 are elsewhere. Of the 132 at offset 8: 11, 115 and 6. None of them is a planted page. On the 16-byte unit the same effect exists and is why the carver marks overlaps: 5 rows in CTD004 start inside a located block away from its start, and all were printed as overlaps of the real block.
 
@@ -177,8 +181,9 @@ python3 lab/mcstore/ct_score.py --manifest $R/manifest.json --carved $R/carved.t
   --located $R/located.json --pre-carved $R/carved-pre.tsv --control phase1=$R/carved-p1.tsv --out $R/score.json
 ```
 
-Three traps met on 2026-12-04:
+Traps met on 2026-12-04:
 
 - Do not extract or scan on the host while a run is active. A 2 GiB extraction during CTC003 filled the host page cache, the VM was swapped and the guest clock fell 26 s behind. `pf_extract.sh` now starts qemu-nbd itself inside the memory-limited scope, but waiting is safer.
-- The lab guest stops at a sign-in screen after a restart. `run_ct.sh --mcoff` therefore arms a startup task before the restart and types nothing afterward.
-- For the same reason `winlab` cannot type its clock correction in a `--mcoff` run, so `acquire` and `run end` report the clock error. The pressure acquisition is still written; close the run with `winlab run end --no-post`.
+- A guest restart ended at a sign-in screen. The guest does sign in by itself at boot; the lab user's password had passed Windows' 42-day limit (the image dates from 2026-09-27), and the screen read "Your password has expired and must be changed". `run_ct.sh --mcoff` therefore runs `ct.ps1 noexpire` (sets the lab user's password to never expire, inside the run's overlay) before the restart; the guest then restarts to the desktop. `guest_signin.py` is a fallback for a plain sign-in screen: it types the lab credential through winlab's VNC code without logging the text. It cannot get past the expired-password screen. The lasting fix is a rebaselined image.
+- `--mcoff=task` runs the control with nobody signed in (a startup task plants and applies pressure). `winlab` cannot type its clock correction then, so `acquire` and `run end` report a clock error; the pressure acquisition is still written, and the run is closed with `winlab run end --no-post` (CTE005).
+- Even signed in, winlab's clock correction right after the pressure step failed once with compression off (CTF006: 27 s typed, guest still 26.6 s behind; the next correction, at `post`, worked). The run is marked incomplete for that reason. The cause was not established; this study uses no guest time stamps.

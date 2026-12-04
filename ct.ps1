@@ -10,6 +10,8 @@
 #   the region until the host publishes kit/ctstop or 3 hours pass ("ctdone").
 # Memory pressure is applied separately by a memory-hog script (go.ps1, not in this repository).
 #
+# noexpire: sets the signed-in lab user's password to never expire and reports ("noexpire"), so
+#   that the guest's automatic sign-in still works after a restart. info: reports "ctinfo" only.
 # arm [HOLD]: the compression-off control. Turns memory compression off, registers a startup task
 #   that runs "auto HOLD" as SYSTEM, reports "armed" and restarts the guest. No sign-in is needed
 #   after the restart.
@@ -41,6 +43,19 @@ function Info {
 }
 
 switch ($Action) {
+    "noexpire" {
+        # Run before any restart. The lab guest signs in automatically at boot, but only while the
+        # lab user's password has not expired; the default limit is 42 days and the lab image
+        # was 68 days old on 2026-12-04, so a restart ended at "Your password has expired and must
+        # be changed". This changes nothing but the expiry flag of the signed-in user, inside the
+        # run's overlay.
+        $ok = $true; $err = ""
+        try { Set-LocalUser -Name $env:USERNAME -PasswordNeverExpires $true -ErrorAction Stop } catch { $ok = $false; $err = "$_" }
+        $u = Get-LocalUser -Name $env:USERNAME | Select-Object Name, Enabled, PasswordLastSet, PasswordExpires
+        $wl = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"
+        Report "noexpire" @{ ok = $ok; error = $err; user = "$($u.Name)"; password_last_set = "$($u.PasswordLastSet)"; password_expires = "$($u.PasswordExpires)";
+                             auto_admin_logon = "$($wl.AutoAdminLogon)"; default_user = "$($wl.DefaultUserName)" }
+    }
     "arm" {
         # Compression-off control without a sign-in after the reboot (the lab guest stops at
         # the sign-in screen, and nothing here types a credential): turn memory compression off,

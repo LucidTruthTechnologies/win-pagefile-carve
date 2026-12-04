@@ -7,8 +7,10 @@
 #
 # OPTIONS:
 #   RUNTAG        six letters or digits; also the seed of the planted blob
-#   --mcoff       the control run: memory compression off. The guest restarts, and a startup task
-#                 (SYSTEM) plants and applies pressure, so no sign-in is typed after the restart
+#   --mcoff       the control run: memory compression off. The lab user's password is set to never
+#                 expire, the guest restarts and signs itself in, then the run proceeds like any other
+#   --mcoff=task  the same control with nobody signed in: a startup task (SYSTEM) plants and
+#                 applies pressure. winlab cannot type its clock correction in such a run
 #   --hold=N      seconds the memory hog holds at its floor (default 180)
 #   --dry-run     print the steps; run nothing, write nothing
 #   -h, --help    this text          -v, --version   version number
@@ -20,14 +22,16 @@
 #   released) -> acquire pressure -> net down -> run end (post, shutdown, post-shutdown) -> server down.
 #   Every step goes to $R/driver.log with a UTC time stamp. Results: $R = MCSTORE_ROOT/RUNTAG.
 #
-# ENVIRONMENT: WINLAB (~/.local/bin/winlab), MCSTORE_ROOT (/mnt/lab/winlab/mcstore), HOG_DIR (~/src/hog)
-# EXIT: 0 done, 2 usage, 3 a server already listens or winlab refused, 4 the guest never reported a step
-VERSION="0.2.0"
+# ENVIRONMENT: WINLAB (~/.local/bin/winlab), MCSTORE_ROOT (/mnt/lab/winlab/mcstore), HOG_DIR (~/src/hog),
+#   WINLAB_PYTHON (~/.local/share/pipx/venvs/winlab/bin/python, runs guest_signin.py)
+# EXIT: 0 done, 2 usage, 3 a server already listens, winlab refused or the sign-in failed, 4 the guest never reported a step
+VERSION="0.3.0"
 set -uo pipefail
-case "${1:-}" in -h|--help|"") sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; -v|--version) echo "$VERSION"; exit 0;; esac
+case "${1:-}" in -h|--help|"") sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; -v|--version) echo "$VERSION"; exit 0;; esac
 TAG=$1; MCOFF=""; HOLD=180; DRY=""
+SIGNIN_PY=${WINLAB_PYTHON:-$HOME/.local/share/pipx/venvs/winlab/bin/python}
 for opt in "${@:2}"; do
-  case "$opt" in --mcoff) MCOFF=1;; --hold=*) HOLD=${opt#--hold=};; --dry-run) DRY=1;;
+  case "$opt" in --mcoff) MCOFF=signin;; --mcoff=task) MCOFF=task;; --hold=*) HOLD=${opt#--hold=};; --dry-run) DRY=1;;
     *) echo "run_ct.sh: unknown option $opt (see --help)" >&2; exit 2;; esac
 done
 [[ "$TAG" =~ ^[A-Za-z0-9]{6}$ ]] || { echo "run_ct.sh: RUNTAG must be six letters or digits" >&2; exit 2; }
@@ -57,7 +61,7 @@ finish() {  # close the run whatever happened, so the lab is never left with an 
   say "server stopped"
 }
 
-if [ -n "$DRY" ]; then echo "DRY RUN: $TAG${MCOFF:+ mcoff} hold $HOLD; R=$R LAB=$LAB"
+if [ -n "$DRY" ]; then echo "DRY RUN: $TAG${MCOFF:+ mcoff=$MCOFF} hold $HOLD; R=$R LAB=$LAB"
 else
   mkdir -p "$R/kit" "$R/log"; touch "$R/log/collect.jsonl"; rm -f "$R/kit/ctstop"
 fi
@@ -68,7 +72,7 @@ elif [ ! -f "$R/kit/blob.bin" ]; then
 fi
 if [ -z "$DRY" ]; then
   cp "$LAB/lab/mcstore/ct.ps1" "$LAB/lab/windows/go.ps1" "$R/kit/" || { say "ABORT: cannot copy guest scripts"; exit 2; }
-  say "=== run $TAG${MCOFF:+ mcoff} hold $HOLD blob sha256 $(sha256sum "$R/kit/blob.bin" | cut -c1-16) lab $(cat "$LAB/COMMIT" 2>/dev/null | head -1)"
+  say "=== run $TAG${MCOFF:+ mcoff=$MCOFF} hold $HOLD blob sha256 $(sha256sum "$R/kit/blob.bin" | cut -c1-16) lab $(cat "$LAB/COMMIT" 2>/dev/null | head -1)"
   if ss -ltn | grep -qE '192\.168\.122\.1:6969 '; then say "ABORT before run begin: something already listens on 6969"; exit 3; fi
 fi
 
@@ -89,11 +93,37 @@ win vnc run "ipconfig /renew"; [ -z "$DRY" ] && sleep 20
 [ -z "$DRY" ] && "$W" clock check 2>&1 | grep skew | tee -a "$LOG"
 
 n=$(steps planted); nh=$(steps hog)
-if [ -n "$MCOFF" ]; then
-  # The guest restarts into a sign-in screen (CTC003 waited there for 15 minutes), and this driver
-  # types no credential. So one command before the restart does everything: ct.ps1 arm turns
-  # compression off and registers a startup task (SYSTEM) that plants and then starts the hog.
-  # Nothing is typed into the guest after the restart.
+if [ "$MCOFF" = signin ]; then
+  # CTC003 restarted the guest and waited 15 minutes at a sign-in screen. The cause was not a
+  # missing sign-in: the guest signs in by itself at boot, but the lab user's password had passed
+  # Windows' 42-day limit (image built 2026-09-27), so the automatic sign-in stopped at "Your
+  # password has expired and must be changed". ct.ps1 noexpire clears that inside the run before
+  # the restart (rehearsed 2026-12-04: the guest then restarts to the desktop). A probe checks
+  # that a desktop answers; only if it does not is guest_signin.py tried (it types the lab
+  # credential with winlab's VNC code and does not log the text).
+  nm=$(steps mcoff); ni=$(steps ctinfo)
+  win vnc run-elevated "powershell -ep bypass -c iwr $H/kit/ct.ps1 -o C:\\ct.ps1;iwr $H/kit/go.ps1 -o C:\\go.ps1;C:\\ct.ps1 noexpire;C:\\go.ps1 mcoff"
+  wait_step mcoff "${nm:-0}" 300 || { finish; exit 4; }
+  win vnc run-elevated "shutdown /r /t 0"; say "guest restart for memory compression off"
+  [ -z "$DRY" ] && sleep 110
+  win vnc run "ipconfig /renew"; [ -z "$DRY" ] && sleep 20
+  win vnc run-elevated "powershell -ep bypass -f C:\\ct.ps1 info"
+  if ! wait_step ctinfo "${ni:-0}" 90; then
+    say "no desktop answered after the restart; trying the sign-in helper"
+    "$SIGNIN_PY" "$LAB/lab/mcstore/guest_signin.py" >>"$LOG" 2>&1 || { say "ABORT: sign-in helper failed: $(tail -1 "$LOG")"; finish; exit 3; }
+    win vnc run "ipconfig /renew"; sleep 20
+    win vnc run-elevated "powershell -ep bypass -f C:\\ct.ps1 info"
+    wait_step ctinfo "${ni:-0}" 90 || { say "ABORT: the guest is not signed in after the restart"; finish; exit 4; }
+  fi
+  [ -z "$DRY" ] && "$W" clock check 2>&1 | grep skew | tee -a "$LOG"
+  MCOFF=""   # from here on: the ordinary plant and hog
+fi
+if [ "$MCOFF" = task ]; then
+  # The same control with nobody signed in: one command before the restart does everything.
+  # ct.ps1 arm turns compression off and registers a startup task (SYSTEM) that plants and then
+  # starts the hog. Nothing is typed into the guest after the restart, so winlab cannot type its
+  # clock correction either: acquire and run end report that, and the run is closed by hand with
+  # `winlab run end --no-post` (CTE005).
   na=$(steps armed)
   win vnc run-elevated "powershell -ep bypass -c iwr $H/kit/ct.ps1 -o C:\\ct.ps1;iwr $H/kit/go.ps1 -o C:\\go.ps1;C:\\ct.ps1 arm $HOLD"
   wait_step armed "${na:-0}" 300 || { finish; exit 4; }
