@@ -9,6 +9,12 @@
 #   region's base address ("planted"), empties this process's working set, then stays alive holding
 #   the region until the host publishes kit/ctstop or 3 hours pass ("ctdone").
 # Memory pressure is applied separately by a memory-hog script (go.ps1, not in this repository).
+#
+# arm [HOLD]: the compression-off control. Turns memory compression off, registers a startup task
+#   that runs "auto HOLD" as SYSTEM, reports "armed" and restarts the guest. No sign-in is needed
+#   after the restart.
+# auto [HOLD]: run by that task at boot: waits for the host, plants as above, then starts
+#   C:\go.ps1 hog HOLD as its own process and holds the region. The task removes itself first.
 
 param([string]$Action = "plant", [string]$Arg = "")
 $ErrorActionPreference = "Continue"
@@ -35,7 +41,31 @@ function Info {
 }
 
 switch ($Action) {
-    "plant" {
+    "arm" {
+        # Compression-off control without a sign-in after the reboot (the lab guest stops at
+        # the sign-in screen, and nothing here types a credential): turn memory compression off,
+        # register a startup task that runs "auto" as SYSTEM, report, restart. C:\go.ps1 must
+        # already be there (the driver fetches it in the same command line).
+        Disable-MMAgent -MemoryCompression
+        $hold = if ($Arg) { [int]$Arg } else { 180 }
+        $act = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ep bypass -f C:\ct.ps1 auto $hold"
+        $trg = New-ScheduledTaskTrigger -AtStartup
+        $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 4)
+        $ok = $true; $err = ""
+        try { Register-ScheduledTask -TaskName "PfcarveCtAuto" -Action $act -Trigger $trg -Settings $set -User "SYSTEM" -RunLevel Highest -Force -ErrorAction Stop | Out-Null }
+        catch { $ok = $false; $err = "$_" }
+        Report "armed" @{ ok = $ok; error = $err; go_ps1_present = (Test-Path "C:\go.ps1"); mm = (Get-MMAgent | Select-Object MemoryCompression, PageCombining); info = (Info) }
+        if ($ok) { shutdown.exe /r /t 5 }
+    }
+    { $_ -in "plant", "auto" } {
+        if ($Action -eq "auto") {
+            # started at boot: wait until the host answers (up to 10 minutes), and never run twice
+            Unregister-ScheduledTask -TaskName "PfcarveCtAuto" -Confirm:$false -ErrorAction SilentlyContinue
+            for ($i = 0; $i -lt 120; $i++) {
+                try { if ((Invoke-WebRequest -UseBasicParsing -Uri "$H/status" -TimeoutSec 5).StatusCode -eq 200) { break } } catch { }
+                Start-Sleep 5
+            }
+        }
         Report "ctinfo" (Info)
         Add-Type -TypeDefinition @"
 using System; using System.IO; using System.Net; using System.Runtime.InteropServices; using System.Security.Cryptography; using System.Text;
@@ -76,7 +106,13 @@ public static class CtPlant {
         [GC]::Collect()
         $trim = $false
         if ($r.ok) { $trim = [CtPlant]::Trim() }
-        Report "planted" @{ result = $r; plant_seconds = $secs; working_set_emptied = $trim; info = (Info) }
+        Report "planted" @{ result = $r; plant_seconds = $secs; working_set_emptied = $trim; info = (Info); action = $Action; user = "$env:USERNAME" }
+        if ($r.ok -and $Action -eq "auto") {
+            # no one is signed in to start the hog: start it from here, as its own process
+            Start-Sleep 30
+            $hold = if ($Arg) { [int]$Arg } else { 180 }
+            Start-Process powershell.exe -ArgumentList "-ep", "bypass", "-f", "C:\go.ps1", "hog", "$hold" -WindowStyle Hidden
+        }
         if ($r.ok) {
             $why = "timeout"
             for ($i = 0; $i -lt 720; $i++) {

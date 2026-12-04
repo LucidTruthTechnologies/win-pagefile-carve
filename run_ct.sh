@@ -7,7 +7,8 @@
 #
 # OPTIONS:
 #   RUNTAG        six letters or digits; also the seed of the planted blob
-#   --mcoff       turn Windows memory compression off (guest reboot) before planting: the control run
+#   --mcoff       the control run: memory compression off. The guest restarts, and a startup task
+#                 (SYSTEM) plants and applies pressure, so no sign-in is typed after the restart
 #   --hold=N      seconds the memory hog holds at its floor (default 180)
 #   --dry-run     print the steps; run nothing, write nothing
 #   -h, --help    this text          -v, --version   version number
@@ -21,9 +22,9 @@
 #
 # ENVIRONMENT: WINLAB (~/.local/bin/winlab), MCSTORE_ROOT (/mnt/lab/winlab/mcstore), HOG_DIR (~/src/hog)
 # EXIT: 0 done, 2 usage, 3 a server already listens or winlab refused, 4 the guest never reported a step
-VERSION="0.1.0"
+VERSION="0.2.0"
 set -uo pipefail
-case "${1:-}" in -h|--help|"") sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; -v|--version) echo "$VERSION"; exit 0;; esac
+case "${1:-}" in -h|--help|"") sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; -v|--version) echo "$VERSION"; exit 0;; esac
 TAG=$1; MCOFF=""; HOLD=180; DRY=""
 for opt in "${@:2}"; do
   case "$opt" in --mcoff) MCOFF=1;; --hold=*) HOLD=${opt#--hold=};; --dry-run) DRY=1;;
@@ -87,25 +88,33 @@ win net up --scope lab; say "net up"
 win vnc run "ipconfig /renew"; [ -z "$DRY" ] && sleep 20
 [ -z "$DRY" ] && "$W" clock check 2>&1 | grep skew | tee -a "$LOG"
 
+n=$(steps planted); nh=$(steps hog)
 if [ -n "$MCOFF" ]; then
-  n=$(steps mcoff)
-  win vnc run-elevated "powershell -ep bypass -c iwr $H/kit/go.ps1 -o C:\\go.ps1;C:\\go.ps1 mcoff"
-  wait_step mcoff "${n:-0}" 300 || { finish; exit 4; }
-  win vnc run-elevated "shutdown /r /t 0"; say "guest reboot for memory compression off"
-  [ -z "$DRY" ] && { sleep 120; "$W" clock check 2>&1 | grep skew | tee -a "$LOG"; }
-  win vnc run "ipconfig /renew"; [ -z "$DRY" ] && sleep 20
+  # The guest restarts into a sign-in screen (CTC003 waited there for 15 minutes), and this driver
+  # types no credential. So one command before the restart does everything: ct.ps1 arm turns
+  # compression off and registers a startup task (SYSTEM) that plants and then starts the hog.
+  # Nothing is typed into the guest after the restart.
+  na=$(steps armed)
+  win vnc run-elevated "powershell -ep bypass -c iwr $H/kit/ct.ps1 -o C:\\ct.ps1;iwr $H/kit/go.ps1 -o C:\\go.ps1;C:\\ct.ps1 arm $HOLD"
+  wait_step armed "${na:-0}" 300 || { finish; exit 4; }
+  if [ -z "$DRY" ] && ! grep '"step": "armed"' "$R/log/collect.jsonl" | tail -1 | grep -q '"ok": true'; then
+    say "ABORT: the startup task was not registered"; finish; exit 4
+  fi
+  say "guest restarting with memory compression off; the startup task plants and applies pressure"
+  wait_step planted "${n:-0}" 1200 || { finish; exit 4; }
+  [ -z "$DRY" ] && "$W" clock check 2>&1 | grep skew | tee -a "$LOG"
+else
+  win vnc run-elevated "powershell -ep bypass -c iwr $H/kit/ct.ps1 -o C:\\ct.ps1;C:\\ct.ps1 plant"
+  wait_step planted "${n:-0}" 900 || { finish; exit 4; }
 fi
-
-n=$(steps planted)
-win vnc run-elevated "powershell -ep bypass -c iwr $H/kit/ct.ps1 -o C:\\ct.ps1;C:\\ct.ps1 plant"
-wait_step planted "${n:-0}" 900 || { finish; exit 4; }
 if [ -z "$DRY" ] && ! grep '"step": "planted"' "$R/log/collect.jsonl" | tail -1 | grep -q '"ok": true'; then
   say "ABORT: the plant did not report ok"; finish; exit 4
 fi
-[ -z "$DRY" ] && sleep 30
-n=$(steps hog)
-win vnc run-elevated "powershell -ep bypass -c iwr $H/kit/go.ps1 -o C:\\go.ps1;C:\\go.ps1 hog $HOLD"
-wait_step hog "${n:-0}" $((HOLD + 1500)) || say "WARNING: no hog report; the pressure point may not be under pressure"
+if [ -z "$MCOFF" ]; then
+  [ -z "$DRY" ] && sleep 30
+  win vnc run-elevated "powershell -ep bypass -c iwr $H/kit/go.ps1 -o C:\\go.ps1;C:\\go.ps1 hog $HOLD"
+fi
+wait_step hog "${nh:-0}" $((HOLD + 1500)) || say "WARNING: no hog report; the pressure point may not be under pressure"
 say "acquire pressure"; win acquire pressure || say "acquire pressure exit $?"
 finish
 say "=== done $RUN"

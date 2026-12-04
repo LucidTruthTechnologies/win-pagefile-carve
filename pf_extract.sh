@@ -10,8 +10,9 @@
 #   frozen qcow2 named in disk.ref is attached READ-ONLY with qemu-nbd, the largest partition is
 #   taken as the Windows volume, pagefile.sys is found in its root with Sleuth Kit (fls) and
 #   copied out with icat to MCSTORE_ROOT/RUNTAG/pf/<label>-pagefile.bin. Size and SHA-256 go to
-#   <label>-pagefile.json beside it. The read runs in a memory-limited systemd scope (host memory
-#   rule). The device is taken under a shared lock for that device.
+#   <label>-pagefile.json beside it. qemu-nbd, icat and the hash all run in a memory-limited systemd
+#   scope (a host memory rule); even so, prefer to extract when no run is active.
+#   The device is taken under a shared lock for that device.
 #
 # ENVIRONMENT: WINLAB_ROOT (/mnt/lab/winlab), MCSTORE_ROOT (/mnt/lab/winlab/mcstore), NBD (/dev/nbd7)
 # EXIT: 0 every requested point extracted, 1 at least one point failed, 2 usage
@@ -37,7 +38,10 @@ for L in $LABELS; do
   F=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['frozen_disk'])" "$A/$L/disk.ref")
   flock 9
   sudo -n qemu-nbd -d "$NBD" >/dev/null 2>&1
-  if ! sudo -n qemu-nbd -r -f qcow2 -c "$NBD" "$F"; then echo "== $L: nbd attach failed for $F"; flock -u 9; rc=1; continue; fi
+  # qemu-nbd is the process that reads the image, so IT must be in the memory-limited scope; with
+  # only icat scoped, the page cache of a 2 GiB read during run CTC003 pushed the VM into swap and
+  # the guest clock fell 26 s behind (2026-12-04). Better still: extract when no run is active.
+  if ! $SCOPE qemu-nbd -r -f qcow2 -c "$NBD" "$F"; then echo "== $L: nbd attach failed for $F"; flock -u 9; rc=1; continue; fi
   sleep 2
   # largest partition, in sectors: "slot start end length description"
   OFF=$(sudo -n mmls "$NBD" | awk '$3 ~ /^[0-9]+$/ && $5 ~ /^[0-9]+$/ { if ($5 + 0 > m) { m = $5 + 0; s = $3 + 0 } } END { print s }')
