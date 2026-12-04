@@ -175,7 +175,10 @@ def test_carver_agrees_with_the_reference_decoder_on_every_block(kit, carved):
     data = pf.read_bytes()
     rows, _ = _carve(exe, pf)
     assert rows
-    for off, clen, seqs, lastlit, _overlap, _chained, sha in rows:
+    for off, clen, seqs, lastlit, _overlap, _chained, sha, pad_zero, _succ, strict in rows:
+        nxt = -(-(int(off) + int(clen)) // 16) * 16
+        assert (pad_zero == "1") == (not any(data[int(off) + int(clen):nxt]))
+        assert (strict == "1") == (int(lastlit) >= 5 and int(clen) < PAGE and pad_zero == "1")
         r = lz4raw.decode(data, int(off))
         assert r.ok and r.consumed == int(clen) and r.sequences == int(seqs) and r.last_literals == int(lastlit)
         assert hashlib.sha256(r.out).hexdigest() == sha
@@ -214,7 +217,7 @@ def test_off_granule_control_finds_no_planted_block(kit, carved):
 
 def test_carver_help_version_and_usage_errors(carved):
     exe, pf, _ = carved
-    assert subprocess.run([str(exe), "--version"], capture_output=True, text=True).stdout.strip() == "0.1.0"
+    assert subprocess.run([str(exe), "--version"], capture_output=True, text=True).stdout.strip() == "0.2.0"
     h = subprocess.run([str(exe), "-h"], capture_output=True, text=True)
     assert h.returncode == 0 and "USAGE:" in h.stdout and "not proof of a real page" in h.stdout
     assert subprocess.run([str(exe)], capture_output=True).returncode == 2
@@ -242,7 +245,13 @@ def test_locator_and_scorer_put_cut_blocks_in_the_denominator(kit, carved):
     assert la["recall_on_located"]["of"] == la["cut_share"]["of"]
     assert la["cut_share"]["n"] > 0
     assert la["recall_on_located"]["n"] + la["cut_share"]["n"] == la["recall_on_located"]["of"]
-    assert res["stray_decodes_inside_located_blocks"] == 0
+    assert la["partial"] + la["nostart"] == la["cut_share"]["n"]
+    assert res["rows_starting_inside_a_located_block_away_from_its_start"] == 0
+    assert res["located_blocks_the_carver_printed_as_overlap"] == 0
+    # one-byte pages are reported, and marked as not attributable to the plant
+    assert "not attributable" in res["headline_by_class"]["const/const"]["reading"]
+    # a plain page split by an inserted junk page is plain_cut, never a cut compressed block
+    assert not [b for b in located["blocks"] if b["cls"] == "random" and b["form"] in ("partial", "nostart")]
     # the headline divides by pages planted, so it is below the recall on located blocks
     planted = sum(v["of"] for v in res["headline_by_class"].values())
     assert planted == len({e["sha256"] for e in m["entries"]})
@@ -251,12 +260,81 @@ def test_locator_and_scorer_put_cut_blocks_in_the_denominator(kit, carved):
 def test_scorer_drops_held_out_pages_already_in_the_pre_pagefile(kit):
     _, m, _ = kit
     tests = [e for e in m["entries"] if e["set"] == "test"]
-    row = {"start": 0, "clen": 100, "seqs": 1, "lastlit": 5, "overlap": False, "chained": False}
+    row = {"start": 0, "clen": 100, "seqs": 1, "lastlit": 5, "overlap": False, "chained": False,
+           "pad_zero": None, "succ": None, "strict": None}
     rows = [{**row, "sha": tests[0]["sha256"]}, {**row, "start": 4096, "sha": tests[1]["sha256"]}]
     pre = [{**row, "sha": tests[0]["sha256"]}]
     res = ct_score.score(m, rows, 1 << 20, None, pre, {})
     assert res["held_out"] == {"n": 1, "of": 39, "pct": 2.56, "excluded_as_seen_in_pre_pagefile": 1,
                                "pre_pagefile_given": True, "reading": "lower bound"}
+
+
+def test_structured_data_that_decodes_is_not_strict(carved, tmp_path):
+    """An array of the 4-byte value 10 41 01 00 is a valid LZ4 stream at every 16-byte offset (one
+    literal, a match of 4 at distance 1, over and over). It decodes; the strict flag refuses it,
+    because its final literal run is 1 byte."""
+    exe, _, _ = carved
+    f = tmp_path / "array.bin"
+    f.write_bytes(bytes.fromhex("10410100") * 16384)
+    rows, _ = _carve(exe, f)
+    assert rows and all(r[9] == "0" for r in rows)
+    assert {r[6] for r in rows} == {hashlib.sha256(b"A" * PAGE).hexdigest()}
+
+
+def test_a_literal_only_header_before_plain_bytes_is_not_strict(carved, tmp_path):
+    exe, _, _ = carved
+    rnd = random.Random(5)
+    f = tmp_path / "hdr.bin"
+    f.write_bytes(bytes(64) + lz4raw.encode_literal_only(rnd.randbytes(PAGE)) + bytes(64))
+    rows, _ = _carve(exe, f)
+    assert [(r[0], r[1], r[9]) for r in rows] == [("64", "4114", "0")]
+
+
+def test_a_stray_decode_in_front_does_not_take_real_blocks_bytes(kit, carved, tmp_path):
+    """0.1.0 gave bytes to the first decode that reached them. A literal-only header 32 bytes before
+    three real blocks swallowed all three. Now the real blocks keep their bytes and the stray one
+    is the overlap."""
+    _, m, blob = kit
+    exe, _, _ = carved
+    pages = [_page(blob, e["i"]) for e in m["entries"] if e["cls"] == "text"][:3]
+    real = bytearray()
+    starts = []
+    for pg in pages:
+        while len(real) % 16:
+            real.append(0)
+        starts.append(len(real))
+        real += lz4raw.compress_simple(pg)
+    head = lz4raw.encode_literal_only(bytes(PAGE))[:18]  # token and length bytes: "4096 literals follow"
+    f = tmp_path / "stray.bin"
+    f.write_bytes(bytes(64) + head + bytes(14) + bytes(real) + random.Random(2).randbytes(8192))
+    rows, _ = _carve(exe, f)
+    by_off = {int(r[0]): r for r in rows}
+    assert by_off[64][4] == "1" and by_off[64][9] == "0"          # the stray decode lost
+    for s, pg in zip(starts, pages):
+        r = by_off[64 + 32 + s]
+        assert r[4] == "0" and r[6] == hashlib.sha256(pg).hexdigest()
+
+
+def test_end_option_bounds_the_bytes_read(carved, kit, tmp_path):
+    _, m, blob = kit
+    exe, _, _ = carved
+    pg = _page(blob, next(e["i"] for e in m["entries"] if e["cls"] == "text"))
+    f = tmp_path / "one.bin"
+    f.write_bytes(lz4raw.compress_simple(pg) + bytes(64))
+    assert len(_carve(exe, f)[0]) == 1
+    assert _carve(exe, f, "--end", "64")[0] == []
+
+
+def test_chained_is_right_at_a_nonzero_phase(carved, kit, tmp_path):
+    _, m, blob = kit
+    exe, _, _ = carved
+    pages = [_page(blob, e["i"]) for e in m["entries"] if e["cls"] == "text"][:2]
+    a, b = (lz4raw.compress_simple(p) for p in pages)
+    pad = (-(1 + len(a) - 1)) % 16  # second block at the next offset that is 1 modulo 16
+    f = tmp_path / "phase.bin"
+    f.write_bytes(b"\x00" + a + bytes(pad) + b + bytes(64))
+    rows, _ = _carve(exe, f, "--phase", "1")
+    assert [(r[0], r[5]) for r in rows if r[4] == "0"] == [("1", "0"), (str(1 + len(a) + pad), "1")]
 
 
 def test_guest_script_parses():
