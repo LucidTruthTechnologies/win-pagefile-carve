@@ -1,7 +1,5 @@
 """Score pfcarve output against the planted manifest of a chosen-text run.
 
-2026-12-04.
-
     python3 ct_score.py --manifest manifest.json --carved carved.tsv --bytes N
                                     [--located located.json] [--pre-carved pre.tsv]
                                     [--control NAME=control.tsv ...] --out score.json

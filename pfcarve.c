@@ -1,5 +1,6 @@
 /* pfcarve - carve memory-compression-store pages out of a Windows 11 pagefile.
- * 2026-12-04. Build: gcc -O2 -Wall -Wextra -o pfcarve pfcarve.c
+ * Copyright (c) 2026 Lucid Truth Technologies. MIT License (see LICENSE).
+ * Build: gcc -O2 -Wall -Wextra -o pfcarve pfcarve.c
  *
  * The store keeps each compressed 4 KiB page as one raw LZ4 block with no header, no length and no
  * end marker (measured on planted pages; see README.md). This program knows nothing
@@ -30,6 +31,7 @@
  * 0.2.0 (2026-12-04): support-based overlap rule, pad_zero/succ/strict columns, chained no longer
  * depends on output order, the next-start arithmetic is right for a nonzero phase, --end bounds
  * the bytes read.
+ * 0.2.1 (2026-12-05): help text only; carving is unchanged from 0.2.0.
  */
 #define _FILE_OFFSET_BITS 64
 #include <errno.h>
@@ -42,7 +44,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define VERSION "0.2.0"
+#define VERSION "0.2.1"
 #define PAGE 4096
 
 /* ---- SHA-256 (FIPS 180-4), small and plain ---- */

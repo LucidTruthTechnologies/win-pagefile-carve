@@ -18,14 +18,13 @@
 # DESCRIPTION:
 #   Builds the blob (ct_pages.py) if RUNTAG has none, then: winlab run begin (revert, pre) -> kit
 #   server up -> net up (lab scope) -> guest ct.ps1 plant (blob streamed into guest memory, working
-#   set emptied, process stays alive) -> guest go.ps1 hog (memory filled to the 150 MB floor, held,
+#   set emptied, process stays alive) -> guest ct.ps1 hog (memory filled to the 150 MB floor, held,
 #   released) -> acquire pressure -> net down -> run end (post, shutdown, post-shutdown) -> server down.
 #   Every step goes to $R/driver.log with a UTC time stamp. Results: $R = MCSTORE_ROOT/RUNTAG.
 #
-# ENVIRONMENT: WINLAB (~/.local/bin/winlab), MCSTORE_ROOT (/mnt/lab/winlab/mcstore), HOG_DIR (~/src/hog,
-#   which supplies lab/windows/go.ps1 only), WINLAB_PYTHON (~/.local/share/pipx/venvs/winlab/bin/python, runs guest_signin.py)
+# ENVIRONMENT: WINLAB (~/.local/bin/winlab), MCSTORE_ROOT (/mnt/lab/winlab/mcstore), WINLAB_PYTHON (~/.local/share/pipx/venvs/winlab/bin/python, runs guest_signin.py)
 # EXIT: 0 done, 2 usage, 3 a server already listens, winlab refused or the sign-in failed, 4 the guest never reported a step
-VERSION="0.4.0"
+VERSION="0.5.0"
 set -uo pipefail
 case "${1:-}" in -h|--help|"") sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; -v|--version) echo "$VERSION"; exit 0;; esac
 TAG=$1; MCOFF=""; HOLD=180; DRY=""
@@ -38,7 +37,6 @@ done
 [[ "$HOLD" =~ ^[0-9]+$ ]] || { echo "run_ct.sh: --hold takes seconds" >&2; exit 2; }
 W=${WINLAB:-$HOME/.local/bin/winlab}
 R=${MCSTORE_ROOT:-/mnt/lab/winlab/mcstore}/$TAG
-LAB=${HOG_DIR:-$HOME/src/hog}   # only for the memory-hog script, lab/windows/go.ps1
 HERE=$(cd "$(dirname "$0")" && pwd)           # this study's own scripts
 H=http://192.168.122.1:6969
 LOG=$R/driver.log
@@ -62,7 +60,7 @@ finish() {  # close the run whatever happened, so the lab is never left with an 
   say "server stopped"
 }
 
-if [ -n "$DRY" ]; then echo "DRY RUN: $TAG${MCOFF:+ mcoff=$MCOFF} hold $HOLD; R=$R LAB=$LAB"
+if [ -n "$DRY" ]; then echo "DRY RUN: $TAG${MCOFF:+ mcoff=$MCOFF} hold $HOLD; R=$R"
 else
   mkdir -p "$R/kit" "$R/log"; touch "$R/log/collect.jsonl"; rm -f "$R/kit/ctstop"
 fi
@@ -72,8 +70,8 @@ elif [ ! -f "$R/kit/blob.bin" ]; then
   mv "$R/kit/manifest.json" "$R/manifest.json"   # the guest can fetch anything in kit/: the manifest stays outside
 fi
 if [ -z "$DRY" ]; then
-  cp "$HERE/ct.ps1" "$LAB/lab/windows/go.ps1" "$R/kit/" || { say "ABORT: cannot copy guest scripts"; exit 2; }
-  say "=== run $TAG${MCOFF:+ mcoff=$MCOFF} hold $HOLD blob sha256 $(sha256sum "$R/kit/blob.bin" | cut -c1-16) lab $(cat "$LAB/COMMIT" 2>/dev/null | head -1) carve $(git -C "$HERE" rev-parse --short HEAD 2>/dev/null)"
+  cp "$HERE/ct.ps1" "$R/kit/" || { say "ABORT: cannot copy the guest script"; exit 2; }
+  say "=== run $TAG${MCOFF:+ mcoff=$MCOFF} hold $HOLD blob sha256 $(sha256sum "$R/kit/blob.bin" | cut -c1-16) commit $(git -C "$HERE" rev-parse --short HEAD 2>/dev/null)"
   if ss -ltn | grep -qE '192\.168\.122\.1:6969 '; then say "ABORT before run begin: something already listens on 6969"; exit 3; fi
 fi
 
@@ -102,7 +100,7 @@ if [ "$MCOFF" = signin ]; then
   # that a desktop answers; only if it does not is guest_signin.py tried (it types the lab
   # credential with winlab's VNC code and does not log the text).
   nm=$(steps mcoff); ni=$(steps ctinfo)
-  win vnc run-elevated "powershell -ep bypass -c iwr $H/kit/ct.ps1 -o C:\\ct.ps1;iwr $H/kit/go.ps1 -o C:\\go.ps1;C:\\ct.ps1 noexpire;C:\\go.ps1 mcoff"
+  win vnc run-elevated "powershell -ep bypass -c iwr $H/kit/ct.ps1 -o C:\\ct.ps1;C:\\ct.ps1 noexpire;C:\\ct.ps1 mcoff"
   wait_step mcoff "${nm:-0}" 300 || { finish; exit 4; }
   win vnc run-elevated "shutdown /r /t 0"; say "guest restart for memory compression off"
   [ -z "$DRY" ] && sleep 110
@@ -125,7 +123,7 @@ if [ "$MCOFF" = task ]; then
   # clock correction either: acquire and run end report that, and the run is closed by hand with
   # `winlab run end --no-post` (CTE005).
   na=$(steps armed)
-  win vnc run-elevated "powershell -ep bypass -c iwr $H/kit/ct.ps1 -o C:\\ct.ps1;iwr $H/kit/go.ps1 -o C:\\go.ps1;C:\\ct.ps1 arm $HOLD"
+  win vnc run-elevated "powershell -ep bypass -c iwr $H/kit/ct.ps1 -o C:\\ct.ps1;C:\\ct.ps1 arm $HOLD"
   wait_step armed "${na:-0}" 300 || { finish; exit 4; }
   if [ -z "$DRY" ] && ! grep '"step": "armed"' "$R/log/collect.jsonl" | tail -1 | grep -q '"ok": true'; then
     say "ABORT: the startup task was not registered"; finish; exit 4
@@ -142,7 +140,7 @@ if [ -z "$DRY" ] && ! grep '"step": "planted"' "$R/log/collect.jsonl" | tail -1 
 fi
 if [ -z "$MCOFF" ]; then
   [ -z "$DRY" ] && sleep 30
-  win vnc run-elevated "powershell -ep bypass -c iwr $H/kit/go.ps1 -o C:\\go.ps1;C:\\go.ps1 hog $HOLD"
+  win vnc run-elevated "powershell -ep bypass -f C:\\ct.ps1 hog $HOLD"
 fi
 wait_step hog "${nh:-0}" $((HOLD + 1500)) || say "WARNING: no hog report; the pressure point may not be under pressure"
 say "acquire pressure"; win acquire pressure || say "acquire pressure exit $?"

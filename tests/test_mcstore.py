@@ -220,7 +220,7 @@ def test_off_granule_control_finds_no_planted_block(kit, carved):
 
 def test_carver_help_version_and_usage_errors(carved):
     exe, pf, _ = carved
-    assert subprocess.run([str(exe), "--version"], capture_output=True, text=True).stdout.strip() == "0.2.0"
+    assert subprocess.run([str(exe), "--version"], capture_output=True, text=True).stdout.strip() == "0.2.1"
     h = subprocess.run([str(exe), "-h"], capture_output=True, text=True)
     assert h.returncode == 0 and "USAGE:" in h.stdout and "not proof of a real page" in h.stdout
     assert subprocess.run([str(exe)], capture_output=True).returncode == 2

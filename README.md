@@ -1,6 +1,22 @@
-# Chosen-text study of the Windows 11 memory compression store in `pagefile.sys`
+# pfcarve: carving the Windows 11 memory compression store out of `pagefile.sys`
 
-Started 2026-12-04, after an earlier experiment found that data held in a process's memory reaches the pagefile in compressed form and that a plaintext scan cannot see it.
+`pfcarve` recovers compressed memory pages from a Windows 11 `pagefile.sys` alone, with no memory image and no store metadata. This repository also holds the chosen-text study that measured the on-disk format the carver relies on, so that the format claims and the accuracy figures below can be checked and repeated.
+
+## Status, and what we ask of you
+
+This is research code. It has not been validated for forensic casework. The measurements below come from one Windows 11 build on one virtual machine. Anyone who uses `pfcarve` or relies on these findings must validate the tool and their own results for themselves, on their own data, before drawing any conclusion from them.
+
+Feedback is welcome. If you find an error in the format description, a flaw in the scoring, a pagefile the carver gets wrong, or a result that does not reproduce, please open an issue. Reports from other Windows builds and other machines are especially useful.
+
+## Building and running the carver
+
+```bash
+gcc -O2 -Wall -Wextra -o pfcarve pfcarve.c
+./pfcarve pagefile.bin > index.tsv
+./pfcarve --help
+```
+
+`pfcarve` is one C file with no dependencies. At every candidate offset (16-byte granule by default) it tries a strict LZ4 block decode that must produce exactly 4096 bytes. For each block that decodes it prints one tab-separated row: offset, compressed length, sequences, final literal run, overlap, chained, SHA-256 of the page, pad_zero, succ and strict. `--pages FILE` also writes the decoded pages. A summary of the bytes examined goes to standard error, also when nothing is found. `lz4raw.py` is a slow reference decoder with the same rules.
 
 ## Question
 
@@ -8,7 +24,7 @@ What does a compressed page look like in `pagefile.sys` on Windows 11, and can p
 
 ## Method
 
-A chosen-text study: plant pages whose content is known, force them out, and compare what was planted with what is in the pagefile.
+A chosen-text study: plant pages whose content is known, force them out to the pagefile, and compare what was planted with what is in the pagefile.
 
 1. `ct_pages.py build --seed SEED --out DIR` builds the blob on the host, with a manifest of every page (class, parameters, SHA-256). Four sets:
 
@@ -21,29 +37,35 @@ A chosen-text study: plant pages whose content is known, force them out, and com
 
     Real pages come from Linux host files (programs, libraries, Python sources, documentation), are distinct and are never one repeated byte.
 
-2. `run_ct.sh RUNTAG` on the WinLab host: `winlab run begin`, the kit server (`ct_server.py`), then in the guest `ct.ps1 plant`, which streams the blob from the host straight into one committed private memory region (no file in the guest, one small reused buffer), reports SHA-256 of every 64th page read back from that region, empties its own working set and stays alive. A separate memory-hog script, `go.ps1 hog` (not in this repository), then fills memory to a 150 MB floor and holds. `winlab acquire pressure`, then `winlab run end` gives `post` and `post-shutdown`. `--mcoff` is the control run: memory compression is turned off, the guest restarts and signs itself in, and the run proceeds as usual. `--mcoff=task` is the same control with nobody signed in.
+2. `run_ct.sh RUNTAG` drives one run on the lab host: `winlab run begin`, the kit server (`ct_server.py`), then in the guest `ct.ps1 plant`, which streams the blob from the host straight into one committed private memory region (no file in the guest, one small reused buffer), reports SHA-256 of every 64th page read back from that region, empties its own working set and stays alive. `ct.ps1 hog` then fills memory with incompressible data down to a 150 MB floor and holds it. `winlab acquire pressure`, then `winlab run end` gives `post` and `post-shutdown`. `--mcoff` is the control run: memory compression is turned off, the guest restarts and signs itself in, and the run proceeds as usual. `--mcoff=task` is the same control with nobody signed in.
 
 3. `pf_extract.sh RUN_ID RUNTAG` copies `pagefile.sys` out of each point's frozen disk (qemu-nbd read-only, Sleuth Kit) and records its size and SHA-256.
 
 4. `ct_locate.py PAGEFILE --manifest ... --blob ...` (known-plaintext side) finds the middle 12 bytes of every marker at every byte offset and classes each planted page as stored plain, decoded exactly from some block start, partial (the block stops matching, with whether that is at a 4 KiB boundary of the file), plain and split at a 4 KiB boundary, or with no start in front of it. Over the exact blocks it reports start alignment, what lies between every pair of neighbors, compressed length by class and the shape of the last sequence.
 
-5. `pfcarve PAGEFILE > index.tsv` (C, no dependencies; `gcc -O2 -o pfcarve pfcarve.c`) uses none of the planted content. It tries a strict LZ4 block decode at every candidate offset and prints, for each page that decodes to exactly 4096 bytes, its offset, compressed length, SHA-256 and flags (overlap, chained, zero padding, successor, strict). Overlapping decodes are settled by support, not by which came first. `lz4raw.py` is the slow reference decoder with the same rules.
+5. `pfcarve` uses none of the planted content. Overlapping decodes are settled by support, not by which came first.
 
 6. `ct_score.py` compares the carver's index with the manifest. Its help text states what each number divides by and what it leaves out.
 
+The lab side (`run_ct.sh`, `pf_extract.sh`, `guest_signin.py`) is written for `winlab`, a KVM controller that reverts a Windows 11 guest to a baseline and acquires its disk and memory out of band. It is not part of this repository. To repeat the study on other infrastructure, replace those three scripts; `ct_pages.py`, `ct.ps1`, `ct_server.py`, `ct_locate.py`, `ct_score.py`, `lz4raw.py` and `pfcarve.c` do not depend on it.
+
 ## How the numbers are kept honest
 
-- The format is inferred from run 1. The carver is then frozen (committed) and scored on a later run with a different seed, so the headline is not accuracy on the pages the rules came from. When a review changed the carver, the new version was frozen and scored on a further seed.
+- The format is inferred from run 1. The carver is then frozen and scored on a later run with a different seed, so the headline is not accuracy on the pages the rules came from. When a review changed the carver, the new version was frozen and scored on a further seed.
 - The headline divides by pages planted. Pages that never reached the pagefile and blocks cut at a 4 KiB boundary both count against it.
 - Marker-located blocks give a second denominator in which "absent" and "missed" are separable; cut blocks stay in it.
 - Unmarked held-out pages are reported as a lower bound only, beside the marked real-file pages, after dropping any page whose hash is carved from the run's `pre` pagefile.
 - Controls for false decodes: the same pagefile at offsets off the measured 16-byte unit (each decode placed inside a marker-located block, inside another carved block, or elsewhere), carver blocks that start inside a located block away from its true start, the baseline pagefile, and the pagefile of a compression-off run.
-- A block that decodes is a structural fact. For pages the lab did not plant there is no ground truth, so precision on them is not measured.
+- A block that decodes is a structural fact. For pages that were not planted there is no ground truth, so precision on them is not measured.
 - The carver cannot tell a block Windows could still retrieve from a stale one, and it gives no process or address for a page.
 
 ## Tests
 
-`tests/test_mcstore.py`. The synthetic pagefile there is packed by an encoder written for the tests (`lz4raw.compress_simple`); it exercises the tools and is not evidence about Windows.
+```bash
+python3 -m pytest -q tests/
+```
+
+The synthetic pagefile in `tests/test_mcstore.py` is packed by an encoder written for the tests (`lz4raw.compress_simple`). It exercises the tools and is not evidence about Windows.
 
 ## Findings (2026-12-04)
 
@@ -95,7 +117,7 @@ Where a marker's first or last byte equals the byte beside it in the page, the c
 
 ### The carver
 
-`pfcarve` was frozen by a commit before the run it is scored on, twice.
+`pfcarve` was frozen before the run it is scored on, twice. Version 0.2.1 in this repository differs from 0.2.0 in its help text only.
 
 | | 0.1.0 on CTB002 | 0.2.0 on CTD004 |
 |---|---|---|
@@ -132,7 +154,7 @@ The other pairings, which are not tests because the rules came from or after tho
 ### What a decoded block does and does not prove
 
 - For a planted page, a matching SHA-256 of 4096 bytes is proof of recovery.
-- For every other block, decoding is a structural fact and nothing more. In CTD004, 226,279 of the 253,225 blocks are not planted pages. They are Windows' own pages or false decodes, and nothing in this lab can tell which. Precision on them is not measured.
+- For every other block, decoding is a structural fact and nothing more. In CTD004, 226,279 of the 253,225 blocks are not planted pages. They are Windows' own pages or false decodes, and nothing in this study can tell which. Precision on them is not measured.
 - One-byte pages (zero pages included) were found by hash in every run (136 of 136 distinct ones in CTD004), but the guest holds such pages of its own, so those matches are not attributable to the plant.
 - The strict flag (final literal run of 5 or more, length below 4096, zero padding to the next multiple of 16) was set on every row of a planted page: 26,892, 26,908 and 26,946 of the same. It is not safe as a filter: 9,536, 6,474 and 19,039 of the other rows have padding that is not zero, which is what a store that reuses freed space would leave behind a shorter block. Whether those rows are real pages is not known.
 - Data that is not a store block can decode. An array of the 4-byte value `10 41 01 00` decodes at every 16-byte offset to a page of 4096 `A` bytes (strict refuses it: its final literal run is 1 byte). The head of one block followed by the tail of another, where a store page's successor in the file is a different store page, can decode to a page that never existed; strict does not catch that, and it was not measured.
@@ -163,12 +185,12 @@ One located block in CTB002 is still lost by 0.2.0: a decode that starts 80 byte
 
 ### Prior work
 
-Not re-verified here. Earlier sources record one pagefile-only decompressor (Østerud's 2018 thesis, Windows 10, Xpress, brute force) and the MemProcFS source, which selects LZ4 on build 26100 and later and reads block positions from store metadata held in memory. Those two are consistent with what was measured here; this lab found no published source for the on-disk layout on Windows 11.
+Two earlier sources bear on this, and neither was re-checked for this README: Østerud's 2018 thesis, which decompressed pages from a Windows 10 pagefile alone (Xpress, brute force), and the MemProcFS source, which selects LZ4 on build 26100 and later and reads block positions from store metadata held in memory. Both are consistent with what was measured here. We found no published description of the on-disk layout on Windows 11; pointers to one are welcome.
 
 ## Repeating it
 
 ```bash
-# on the WinLab host, from this checkout, with the memory-hog script at $HOG_DIR/lab/windows/go.ps1 and no other run active
+# on the lab host, from this checkout, with no other run active
 gcc -O2 -Wall -Wextra -o pfcarve pfcarve.c
 ./run_ct.sh CTX001                 # about 12 minutes; RUNTAG is also the seed
 ./pf_extract.sh "$(cat /mnt/lab/winlab/mcstore/CTX001/run_id)" CTX001
@@ -181,9 +203,13 @@ python3 ct_score.py --manifest $R/manifest.json --carved $R/carved.tsv --bytes "
   --located $R/located.json --pre-carved $R/carved-pre.tsv --control phase1=$R/carved-p1.tsv --out $R/score.json
 ```
 
-Traps met on 2026-12-04:
+Traps met during the study:
 
-- Do not extract or scan on the host while a run is active. A 2 GiB extraction during CTC003 filled the host page cache, the VM was swapped and the guest clock fell 26 s behind. `pf_extract.sh` now starts qemu-nbd itself inside the memory-limited scope, but waiting is safer.
-- A guest restart ended at a sign-in screen. The guest does sign in by itself at boot; the lab user's password had passed Windows' 42-day limit (the image dates from 2026-09-27), and the screen read "Your password has expired and must be changed". `run_ct.sh --mcoff` therefore runs `ct.ps1 noexpire` (sets the lab user's password to never expire, inside the run's overlay) before the restart; the guest then restarts to the desktop. `guest_signin.py` is a fallback for a plain sign-in screen: it types the lab credential through winlab's VNC code without logging the text. It cannot get past the expired-password screen. The lab image itself was fixed later the same day (`winlab golden rebaseline`, 2026-12-04T21:12Z, the lab user's password set to never expire; the earlier baseline is kept as `clean-baseline-superseded-2026-12-04T211240Z`), so `noexpire` is now a safeguard there. The runs above all used the earlier baseline.
+- Do not extract or scan on the host while a run is active. A 2 GiB extraction during CTC003 filled the host page cache, the VM was swapped and the guest clock fell 26 s behind. `pf_extract.sh` starts qemu-nbd itself inside a memory-limited scope, but waiting is safer.
+- A guest restart can end at a sign-in screen. The guest signs in by itself at boot, but not once the lab user's password has passed Windows' 42-day limit: the screen then reads "Your password has expired and must be changed". That is what voided CTC003. `run_ct.sh --mcoff` therefore runs `ct.ps1 noexpire` (sets the lab user's password to never expire, inside the run's overlay) before the restart, and the guest then restarts to the desktop. `guest_signin.py` is a fallback for a plain sign-in screen: it types the lab credential through winlab's VNC code without logging the text. It cannot get past the expired-password screen.
 - `--mcoff=task` runs the control with nobody signed in (a startup task plants and applies pressure). `winlab` cannot type its clock correction then, so `acquire` and `run end` report a clock error; the pressure acquisition is still written, and the run is closed with `winlab run end --no-post` (CTE005).
 - Even signed in, winlab's clock correction right after the pressure step failed once with compression off (CTF006: 27 s typed, guest still 26.6 s behind; the next correction, at `post`, worked). The run is marked incomplete for that reason. The cause was not established; this study uses no guest time stamps.
+
+## License
+
+MIT. See `LICENSE`.

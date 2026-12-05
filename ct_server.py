@@ -1,15 +1,12 @@
 """Kit file server and guest report collector for the chosen-text pagefile study.
 
-2026-12-04.
-
     python3 ct_server.py --kit DIR --log-dir DIR [--bind 192.168.122.1] [--port 6969]
 
     GET  /kit/<file>   a file directly inside --kit (no subfolders)
     GET  /status       {"collected": N}
     POST /collect      one JSON report from the guest, appended to <log-dir>/collect.jsonl
 
-The guest scripts (ct.ps1 and the memory-hog script go.ps1) fetch their kit from /kit/ and post
-every report to /collect.
+The guest script ct.ps1 fetches its kit from /kit/ and posts every report to /collect.
 """
 
 from __future__ import annotations

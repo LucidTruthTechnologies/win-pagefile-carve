@@ -1,7 +1,5 @@
 """Locate planted marker pages in an extracted pagefile and read the stored format off them.
 
-2026-12-04.
-
     python3 ct_locate.py PAGEFILE --manifest manifest.json --blob blob.bin --out located.json
 
 Uses the planted content (this is the known-plaintext side of the study; the carver, pfcarve,

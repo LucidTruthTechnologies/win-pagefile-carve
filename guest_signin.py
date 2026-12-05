@@ -1,13 +1,11 @@
-"""Sign in to the WinLab guest at its sign-in screen by typing the lab credential over VNC.
-
-2026-12-04.
+"""Sign in to the lab guest at its sign-in screen by typing the lab credential over VNC.
 
     ~/.local/share/pipx/venvs/winlab/bin/python guest_signin.py [--settle SECONDS]
 
 Run it with winlab's own Python: it uses winlab's VNC session and the credential file winlab
-created for the guest (winlab.golden.CREDENTIAL). The lab guest stops at a sign-in screen
-after every restart, and until someone signs in nothing typed by `winlab vnc run` reaches a
-desktop, and winlab's own clock correction cannot be typed either.
+created for the guest (winlab.golden.CREDENTIAL). If the guest stops at a sign-in screen after a
+restart, nothing typed by `winlab vnc run` reaches a desktop until someone signs in, and winlab's
+own clock correction cannot be typed either.
 
 The password is typed with winlab.vnc.type_text and is never printed, passed on a command line or
 written to the action log: `winlab vnc type TEXT` would record TEXT in actions.jsonl, which is
@@ -16,9 +14,9 @@ why this does not use it. One line goes to the action log saying that a sign-in 
 Steps: Ctrl (lifts the lock screen if it is showing, and types nothing if the password box is
 already there), wait, the password, Enter, wait --settle seconds for the desktop.
 
-What it cannot do (rehearsed 2026-12-04): when the screen says "Your password has
-expired and must be changed", the typed text is lost and Enter only opens the change-password
-form. That was the real state of the lab guest after a restart. The fix is to clear the expiry
+What it cannot do (rehearsed 2026-12-04): when the screen says "Your password has expired and
+must be changed", the typed text is lost and Enter only opens the change-password form. That
+happens once the lab user's password passes Windows' 42-day limit. The fix is to clear the expiry
 BEFORE the restart (ct.ps1 noexpire); the guest then signs itself in and this helper is not
 needed. It is kept as the fallback for a plain sign-in screen, and it reports that it typed, not
 that the sign-in worked: check with a guest report or `winlab vnc screenshot`.

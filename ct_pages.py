@@ -1,7 +1,5 @@
 """Build the planted blob for the chosen-text study of the Windows memory compression store.
 
-2026-12-04.
-
     python3 ct_pages.py build --seed SEED --out DIR [--train N] [--real N] [--test N]
                                           [--src DIR ...]
     python3 ct_pages.py check DIR

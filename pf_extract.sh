@@ -11,14 +11,16 @@
 #   taken as the Windows volume, pagefile.sys is found in its root with Sleuth Kit (fls) and
 #   copied out with icat to MCSTORE_ROOT/RUNTAG/pf/<label>-pagefile.bin. Size and SHA-256 go to
 #   <label>-pagefile.json beside it. qemu-nbd, icat and the hash all run in a memory-limited systemd
-#   scope (a host memory rule); even so, prefer to extract when no run is active.
-#   The device is taken under a shared lock for that device.
+#   scope, because a large copy on the host can push the running VM into swap; even so, prefer
+#   to extract when no run is active. The device is taken under an flock on NBD_LOCK, so
+#   other tools on the host that use the same device should take the same lock file.
 #
-# ENVIRONMENT: WINLAB_ROOT (/mnt/lab/winlab), MCSTORE_ROOT (/mnt/lab/winlab/mcstore), NBD (/dev/nbd7)
+# ENVIRONMENT: WINLAB_ROOT (/mnt/lab/winlab), MCSTORE_ROOT (/mnt/lab/winlab/mcstore), NBD (/dev/nbd7),
+#   NBD_LOCK (/tmp/nbd-<device>.lock)
 # EXIT: 0 every requested point extracted, 1 at least one point failed, 2 usage
-VERSION="0.1.0"
+VERSION="0.2.0"
 set -uo pipefail
-case "${1:-}" in -h|--help|"") sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; -v|--version) echo "$VERSION"; exit 0;; esac
+case "${1:-}" in -h|--help|"") sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; -v|--version) echo "$VERSION"; exit 0;; esac
 [ $# -ge 2 ] || { echo "pf_extract.sh: RUN_ID and RUNTAG are both needed (see --help)" >&2; exit 2; }
 RUN=$1; TAG=$2; shift 2
 [[ "$RUN" =~ ^[A-Za-z0-9._-]+$ && "$TAG" =~ ^[A-Za-z0-9]{6}$ ]] || { echo "pf_extract.sh: bad RUN_ID or RUNTAG" >&2; exit 2; }
@@ -29,7 +31,7 @@ O=${MCSTORE_ROOT:-$WR/mcstore}/$TAG/pf
 NBD=${NBD:-/dev/nbd7}
 SCOPE="sudo -n systemd-run --scope -q -p MemoryHigh=2G -p MemoryMax=3G nice -n 19"
 [ -d "$A" ] || { echo "pf_extract.sh: no acquisitions at $A" >&2; exit 4; }
-exec 9>"/tmp/nbd-$(basename "$NBD").lock"
+exec 9>"${NBD_LOCK:-/tmp/nbd-$(basename "$NBD").lock}"
 mkdir -p "$O"
 sudo -n modprobe nbd max_part=0 2>/dev/null || true
 rc=0

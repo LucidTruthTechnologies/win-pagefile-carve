@@ -1,6 +1,6 @@
 """Strict decoder for one raw LZ4 block that must produce exactly one 4 KiB page.
 
-2026-12-04. Reference implementation for the chosen-text study:
+Reference implementation for the chosen-text study:
 slow and plain on purpose, so the C carver (pfcarve.c) can be checked against it.
 
 A raw LZ4 block is a run of sequences: a token byte (high nibble literal length, low nibble match
