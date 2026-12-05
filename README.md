@@ -14,6 +14,7 @@ Feedback is welcome. If you find an error in the format description, a flaw in t
 
 - **[User guide](docs/guide.md):** building `pfcarve`, getting a pagefile out of a disk image, running the carver, reading its output, and what a decoded block does and does not prove.
 - **[The cat-gallery demonstration](docs/cat-demo.md):** cat photos viewed in a Chrome Incognito window, memory pressure, and what of them was found in the pagefile, with and without `--expand`.
+- **[pfcarve on public disk images](docs/public-images.md):** two published forensic images others can download: one where `pfcarve` finds over a million blocks (Windows 11 25H2 on ARM64), and one older build where it rightly finds nothing.
 - **[How the chosen-text analysis was done](docs/chosen-text-analysis.md):** the experiment design, how the format was read off planted pages, how the carver was scored without grading it on its own training data, the full results and controls, the limits, and how to repeat the study.
 
 ## Quick start

@@ -274,6 +274,8 @@ Remember to search the pagefile itself as well: pages the store kept plain are n
 - A block whose next store page is somewhere else in the pagefile, cut at a 4 KiB boundary, usually fails to decode and is not reported. In the study that was 0 to 0.1 percent of located blocks. The rate depends on the workload and on how fragmented the store is, and a store in long use was not tested, so do not carry that figure to another pagefile.
 - Everything was measured on one Windows 11 build (25H2, 26200.6584) on one virtual machine. Other builds may differ.
 
+To see the tool on someone else's data first, [pfcarve on public disk images](public-images.md) lists published images it was run on, with the results and how to repeat them.
+
 If a result matters, test it: plant content you know on a machine like the one you are examining, and see whether `pfcarve` finds it there. The [analysis document](chosen-text-analysis.md) describes how the study did that.
 
 ## Files in this repository

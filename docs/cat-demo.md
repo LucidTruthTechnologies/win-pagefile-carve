@@ -116,6 +116,10 @@ The strings in the first two rows were counted with a plain byte search of each 
 - The decoys measure false hits of the fragment method on these files only.
 - The gallery was served over plain HTTP from the lab host, not fetched from the internet.
 
+## The pagefile
+
+The pressure-point `pagefile.sys` of CATB02 is attached to the [v0.3.0 release](https://github.com/LucidTruthTechnologies/win-pagefile-carve/releases/tag/v0.3.0) as `CATB02-pagefile.zip` (782,218,137 bytes, SHA-256 `19605ab06bdaa0f1fbfca4b36e5987112bb1b29768368ead4f8acc9f49e0a413`). The file inside is 2,013,265,920 bytes, SHA-256 `e0f8119436eee6a28505d59d79a344ecd9c218913fd5b3abafa63485f163da49`, the same as both points of that run. Run `pfcarve` and `refscan.py` on it and the CATB02 numbers above should come back.
+
 ## Repeating it
 
 The photos are the 1024-pixel renderings Wikimedia Commons served on 2026-12-05: the `thumb` URL of each entry in `demo/cat-sources.json`. Commons can re-render them, so check each against its SHA-256 (`cat_kit.py` refuses a file that does not match).
