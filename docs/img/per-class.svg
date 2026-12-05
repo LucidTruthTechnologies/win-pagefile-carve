@@ -1,0 +1,58 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='860' height='552' viewBox='0 0 860 552' role='img' aria-label='What pfcarve 0.2.0 recovered, by page class (run CTD004)' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>
+<title>What pfcarve 0.2.0 recovered, by page class (run CTD004)</title>
+<rect width='860' height='552' fill='#ffffff'/>
+<text x='20' y='30' font-size='16' fill='#1f1f1f' text-anchor='start' font-weight='bold'>What pfcarve 0.2.0 recovered, by page class (run CTD004)</text>
+<text x='20' y='52' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>Each bar is the pages planted in that class. Incompressible pages are stored plain, which is why recovery over planted is about 79 percent.</text>
+<rect x='20' y='66' width='12' height='12' rx='2' fill='#257de0'/>
+<text x='38' y='76' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>Recovered by pfcarve 0.2.0</text>
+<rect x='232' y='66' width='12' height='12' rx='2' fill='#f47230'/>
+<text x='250' y='76' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>Stored plain (not carved)</text>
+<rect x='437' y='66' width='12' height='12' rx='2' fill='#00b894'/>
+<text x='455' y='76' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>Compressed but not recovered, or split</text>
+<text x='200' y='108.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>one-byte fill</text>
+<rect x='210.0' y='92' width='618.0' height='24' rx='2' fill='#257de0'><title>one-byte fill: Recovered by pfcarve 0.2.0 1,821 of 1,821</title></rect>
+<text x='216' y='108.0' font-size='11' fill='#ffffff' text-anchor='start' font-weight='bold'>1,821</text>
+<text x='200' y='148.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>short period</text>
+<rect x='210.0' y='132' width='618.0' height='24' rx='2' fill='#257de0'><title>short period: Recovered by pfcarve 0.2.0 1,821 of 1,821</title></rect>
+<text x='216' y='148.0' font-size='11' fill='#ffffff' text-anchor='start' font-weight='bold'>1,821</text>
+<text x='200' y='188.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>literal runs</text>
+<rect x='210.0' y='172' width='617.3' height='24' rx='2' fill='#257de0'><title>literal runs: Recovered by pfcarve 0.2.0 1,819 of 1,821</title></rect>
+<text x='216' y='188.0' font-size='11' fill='#ffffff' text-anchor='start' font-weight='bold'>1,819</text>
+<rect x='829.3' y='172' width='1.0' height='24' rx='2' fill='#00b894'><title>literal runs: Compressed but not recovered, or split 2 of 1,821</title></rect>
+<text x='200' y='228.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>match lengths</text>
+<rect x='210.0' y='212' width='618.0' height='24' rx='2' fill='#257de0'><title>match lengths: Recovered by pfcarve 0.2.0 1,820 of 1,820</title></rect>
+<text x='216' y='228.0' font-size='11' fill='#ffffff' text-anchor='start' font-weight='bold'>1,820</text>
+<text x='200' y='268.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>mixed</text>
+<rect x='210.0' y='252' width='618.0' height='24' rx='2' fill='#257de0'><title>mixed: Recovered by pfcarve 0.2.0 1,820 of 1,820</title></rect>
+<text x='216' y='268.0' font-size='11' fill='#ffffff' text-anchor='start' font-weight='bold'>1,820</text>
+<text x='200' y='308.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>word text</text>
+<rect x='210.0' y='292' width='617.7' height='24' rx='2' fill='#257de0'><title>word text: Recovered by pfcarve 0.2.0 1,819 of 1,820</title></rect>
+<text x='216' y='308.0' font-size='11' fill='#ffffff' text-anchor='start' font-weight='bold'>1,819</text>
+<rect x='829.7' y='292' width='1.0' height='24' rx='2' fill='#00b894'><title>word text: Compressed but not recovered, or split 1 of 1,820</title></rect>
+<text x='200' y='348.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>one long match in random</text>
+<rect x='210.0' y='332' width='251.7' height='24' rx='2' fill='#257de0'><title>one long match in random: Recovered by pfcarve 0.2.0 745 of 1,821</title></rect>
+<text x='216' y='348.0' font-size='11' fill='#ffffff' text-anchor='start' font-weight='bold'>745</text>
+<rect x='463.7' y='332' width='363.7' height='24' rx='2' fill='#f47230'><title>one long match in random: Stored plain (not carved) 1,074 of 1,821</title></rect>
+<text x='469.65183964854475' y='348.0' font-size='11' fill='#ffffff' text-anchor='start' font-weight='bold'>1,074</text>
+<rect x='829.3' y='332' width='1.0' height='24' rx='2' fill='#00b894'><title>one long match in random: Compressed but not recovered, or split 2 of 1,821</title></rect>
+<text x='200' y='388.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>random with a zero tail</text>
+<rect x='210.0' y='372' width='66.1' height='24' rx='2' fill='#257de0'><title>random with a zero tail: Recovered by pfcarve 0.2.0 200 of 1,820</title></rect>
+<rect x='278.1' y='372' width='549.5' height='24' rx='2' fill='#f47230'><title>random with a zero tail: Stored plain (not carved) 1,619 of 1,820</title></rect>
+<text x='284.13186813186815' y='388.0' font-size='11' fill='#ffffff' text-anchor='start' font-weight='bold'>1,619</text>
+<rect x='829.7' y='372' width='1.0' height='24' rx='2' fill='#00b894'><title>random with a zero tail: Compressed but not recovered, or split 1 of 1,820</title></rect>
+<text x='200' y='428.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>fully random</text>
+<rect x='210.0' y='412' width='617.0' height='24' rx='2' fill='#f47230'><title>fully random: Stored plain (not carved) 1,817 of 1,820</title></rect>
+<text x='216' y='428.0' font-size='11' fill='#ffffff' text-anchor='start' font-weight='bold'>1,817</text>
+<rect x='829.0' y='412' width='1.0' height='24' rx='2' fill='#00b894'><title>fully random: Compressed but not recovered, or split 3 of 1,820</title></rect>
+<text x='200' y='468.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>real file with a marker</text>
+<rect x='210.0' y='452' width='567.0' height='24' rx='2' fill='#257de0'><title>real file with a marker: Recovered by pfcarve 0.2.0 7,518 of 8,192</title></rect>
+<text x='216' y='468.0' font-size='11' fill='#ffffff' text-anchor='start' font-weight='bold'>7,518</text>
+<rect x='779.0' y='452' width='48.8' height='24' rx='2' fill='#f47230'><title>real file with a marker: Stored plain (not carved) 671 of 8,192</title></rect>
+<rect x='829.8' y='452' width='1.0' height='24' rx='2' fill='#00b894'><title>real file with a marker: Compressed but not recovered, or split 3 of 8,192</title></rect>
+<text x='210' y='518' font-size='11' fill='#5c5c5c' text-anchor='middle' font-weight='normal'>0%</text>
+<text x='365.0' y='518' font-size='11' fill='#5c5c5c' text-anchor='middle' font-weight='normal'>25%</text>
+<text x='520.0' y='518' font-size='11' fill='#5c5c5c' text-anchor='middle' font-weight='normal'>50%</text>
+<text x='675.0' y='518' font-size='11' fill='#5c5c5c' text-anchor='middle' font-weight='normal'>75%</text>
+<text x='830.0' y='518' font-size='11' fill='#5c5c5c' text-anchor='middle' font-weight='normal'>100%</text>
+<text x='20' y='540' font-size='11' fill='#5c5c5c' text-anchor='start' font-weight='normal'>Counts from the per-class table. The unmarked held-out class cannot be split this way and is not drawn.</text>
+</svg>

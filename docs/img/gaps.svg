@@ -1,0 +1,30 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='860' height='376' viewBox='0 0 860 376' role='img' aria-label='What lies between neighboring planted blocks (run CTD004)' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>
+<title>What lies between neighboring planted blocks (run CTD004)</title>
+<rect width='860' height='376' fill='#ffffff'/>
+<text x='20' y='30' font-size='16' fill='#1f1f1f' text-anchor='start' font-weight='bold'>What lies between neighboring planted blocks (run CTD004)</text>
+<text x='20' y='52' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>19,382 neighbor pairs. Most blocks are packed: the next starts at the previous end rounded up to 16.</text>
+<text x='220' y='85.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>No gap</text>
+<rect x='230' y='70' width='27.3' height='22' rx='2' fill='#257de0'><title>No gap: 538</title></rect>
+<text x='263.30707773286963' y='85.0' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>538</text>
+<text x='220' y='119.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>1-15 bytes, zero, to next 16</text>
+<rect x='230' y='104' width='540.0' height='22' rx='2' fill='#257de0'><title>1-15 bytes, zero, to next 16: 10,639</title></rect>
+<text x='776.0' y='119.0' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>10,639</text>
+<text x='220' y='153.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>1-15 bytes, other</text>
+<text x='238' y='153.0' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>0</text>
+<text x='220' y='187.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>16-255 bytes, zero</text>
+<rect x='230' y='172' width='2.0' height='22' rx='2' fill='#257de0'><title>16-255 bytes, zero: 20</title></rect>
+<text x='238' y='187.0' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>20</text>
+<text x='220' y='221.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>16-255 bytes, not zero</text>
+<rect x='230' y='206' width='4.2' height='22' rx='2' fill='#257de0'><title>16-255 bytes, not zero: 83</title></rect>
+<text x='240.21280195507097' y='221.0' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>83</text>
+<text x='220' y='255.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>256 B-16 KiB, zero</text>
+<rect x='230' y='240' width='5.9' height='22' rx='2' fill='#257de0'><title>256 B-16 KiB, zero: 116</title></rect>
+<text x='241.88777140708714' y='255.0' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>116</text>
+<text x='220' y='289.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>256 B-16 KiB, not zero</text>
+<rect x='230' y='274' width='394.4' height='22' rx='2' fill='#257de0'><title>256 B-16 KiB, not zero: 7,771</title></rect>
+<text x='630.4299276247768' y='289.0' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>7,771</text>
+<text x='220' y='323.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>16 KiB or more</text>
+<rect x='230' y='308' width='10.9' height='22' rx='2' fill='#257de0'><title>16 KiB or more: 215</title></rect>
+<text x='246.91267976313563' y='323.0' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>215</text>
+<text x='20' y='366' font-size='11' fill='#5c5c5c' text-anchor='start' font-weight='normal'>Counts from the neighbor table. A gap that is not all zero holds something the locator did not look for.</text>
+</svg>

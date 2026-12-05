@@ -1,0 +1,41 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='860' height='352' viewBox='0 0 860 352' role='img' aria-label='Where the planted marker pages ended up in pagefile.sys' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>
+<title>Where the planted marker pages ended up in pagefile.sys</title>
+<rect width='860' height='352' fill='#ffffff'/>
+<text x='20' y='30' font-size='16' fill='#1f1f1f' text-anchor='start' font-weight='bold'>Where the planted marker pages ended up in pagefile.sys</text>
+<text x='20' y='52' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>24,576 marker pages planted per run; CTA001 found 24,575. Counts from the Runs table.</text>
+<rect x='20' y='66' width='12' height='12' rx='2' fill='#257de0'/>
+<text x='38' y='76' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>Compressed, decodes whole</text>
+<rect x='225' y='66' width='12' height='12' rx='2' fill='#f47230'/>
+<text x='243' y='76' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>Stored plain</text>
+<rect x='339' y='66' width='12' height='12' rx='2' fill='#00b894'/>
+<text x='357' y='76' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>Cut or split at a 4 KiB boundary</text>
+<text x='220' y='108.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>CTA001 (format inferred)</text>
+<rect x='230.0' y='92' width='470.1' height='24' rx='2' fill='#257de0'><title>CTA001 (format inferred): Compressed, decodes whole 19,336 of 24,575</title></rect>
+<text x='236' y='108.0' font-size='11' fill='#ffffff' text-anchor='start' font-weight='bold'>19,336</text>
+<rect x='702.1' y='92' width='125.0' height='24' rx='2' fill='#f47230'><title>CTA001 (format inferred): Stored plain 5,201 of 24,575</title></rect>
+<text x='708.089521871821' y='108.0' font-size='11' fill='#ffffff' text-anchor='start' font-weight='bold'>5,201</text>
+<rect x='829.1' y='92' width='1.0' height='24' rx='2' fill='#00b894'><title>CTA001 (format inferred): Cut or split at a 4 KiB boundary 38 of 24,575</title></rect>
+<text x='220' y='148.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>CTB002 (test of 0.1.0)</text>
+<rect x='230.0' y='132' width='471.1' height='24' rx='2' fill='#257de0'><title>CTB002 (test of 0.1.0): Compressed, decodes whole 19,380 of 24,576</title></rect>
+<text x='236' y='148.0' font-size='11' fill='#ffffff' text-anchor='start' font-weight='bold'>19,380</text>
+<rect x='703.1' y='132' width='124.9' height='24' rx='2' fill='#f47230'><title>CTB002 (test of 0.1.0): Stored plain 5,196 of 24,576</title></rect>
+<text x='709.14453125' y='148.0' font-size='11' fill='#ffffff' text-anchor='start' font-weight='bold'>5,196</text>
+<text x='220' y='188.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>CTD004 (test of 0.2.0)</text>
+<rect x='230.0' y='172' width='471.2' height='24' rx='2' fill='#257de0'><title>CTD004 (test of 0.2.0): Compressed, decodes whole 19,383 of 24,576</title></rect>
+<text x='236' y='188.0' font-size='11' fill='#ffffff' text-anchor='start' font-weight='bold'>19,383</text>
+<rect x='703.2' y='172' width='124.5' height='24' rx='2' fill='#f47230'><title>CTD004 (test of 0.2.0): Stored plain 5,181 of 24,576</title></rect>
+<text x='709.2177734375' y='188.0' font-size='11' fill='#ffffff' text-anchor='start' font-weight='bold'>5,181</text>
+<rect x='829.7' y='172' width='1.0' height='24' rx='2' fill='#00b894'><title>CTD004 (test of 0.2.0): Cut or split at a 4 KiB boundary 12 of 24,576</title></rect>
+<text x='220' y='228.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>CTE005 (compression off)</text>
+<rect x='230.0' y='212' width='598.0' height='24' rx='2' fill='#f47230'><title>CTE005 (compression off): Stored plain 24,576 of 24,576</title></rect>
+<text x='236' y='228.0' font-size='11' fill='#ffffff' text-anchor='start' font-weight='bold'>24,576</text>
+<text x='220' y='268.0' font-size='12' fill='#1f1f1f' text-anchor='end' font-weight='normal'>CTF006 (compression off)</text>
+<rect x='230.0' y='252' width='598.0' height='24' rx='2' fill='#f47230'><title>CTF006 (compression off): Stored plain 24,576 of 24,576</title></rect>
+<text x='236' y='268.0' font-size='11' fill='#ffffff' text-anchor='start' font-weight='bold'>24,576</text>
+<text x='230' y='318' font-size='11' fill='#5c5c5c' text-anchor='middle' font-weight='normal'>0%</text>
+<text x='380.0' y='318' font-size='11' fill='#5c5c5c' text-anchor='middle' font-weight='normal'>25%</text>
+<text x='530.0' y='318' font-size='11' fill='#5c5c5c' text-anchor='middle' font-weight='normal'>50%</text>
+<text x='680.0' y='318' font-size='11' fill='#5c5c5c' text-anchor='middle' font-weight='normal'>75%</text>
+<text x='830.0' y='318' font-size='11' fill='#5c5c5c' text-anchor='middle' font-weight='normal'>100%</text>
+<text x='20' y='340' font-size='11' fill='#5c5c5c' text-anchor='start' font-weight='normal'>Labels show counts; segments under about 70 px wide are unlabeled (cut or split: 38, 0, 12).</text>
+</svg>

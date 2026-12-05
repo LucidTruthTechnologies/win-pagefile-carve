@@ -1,0 +1,127 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='860' height='250' viewBox='0 0 860 250' role='img' aria-label='How compressed pages sit in pagefile.sys (schematic, not to scale)' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>
+<title>How compressed pages sit in pagefile.sys (schematic, not to scale)</title>
+<rect width='860' height='250' fill='#ffffff'/>
+<text x='20' y='30' font-size='16' fill='#1f1f1f' text-anchor='start' font-weight='bold'>How compressed pages sit in pagefile.sys (schematic, not to scale)</text>
+<text x='20' y='52' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>Each compressed page is one raw LZ4 block: no header, no length, no end marker. Every block starts on a multiple of 16.</text>
+<rect x='30' y='90' width='110' height='46' rx='2' fill='#257de0'/>
+<text x='86.0' y='117.0' font-size='11' fill='#ffffff' text-anchor='middle' font-weight='bold'>block A</text>
+<rect x='142' y='90' width='6' height='46' rx='2' fill='#f4f4f4' stroke='#bdbdbd' stroke-dasharray='2 2'/>
+<rect x='150' y='90' width='70' height='46' rx='2' fill='#257de0'/>
+<text x='186.0' y='117.0' font-size='11' fill='#ffffff' text-anchor='middle' font-weight='bold'>block B</text>
+<rect x='222' y='90' width='6' height='46' rx='2' fill='#f4f4f4' stroke='#bdbdbd' stroke-dasharray='2 2'/>
+<rect x='230' y='90' width='174' height='46' rx='2' fill='#257de0'/>
+<text x='318.0' y='117.0' font-size='11' fill='#ffffff' text-anchor='middle' font-weight='bold'>block C</text>
+<rect x='406' y='90' width='86' height='46' rx='2' fill='#257de0'/>
+<text x='450.0' y='117.0' font-size='11' fill='#ffffff' text-anchor='middle' font-weight='bold'>block D</text>
+<rect x='494' y='90' width='6' height='46' rx='2' fill='#f4f4f4' stroke='#bdbdbd' stroke-dasharray='2 2'/>
+<rect x='502' y='90' width='198' height='46' rx='2' fill='#f47230'/>
+<text x='602.0' y='117.0' font-size='11' fill='#ffffff' text-anchor='middle' font-weight='bold'>page stored plain: 4096 bytes</text>
+<rect x='702' y='90' width='94' height='46' rx='2' fill='#257de0'/>
+<text x='750.0' y='117.0' font-size='11' fill='#ffffff' text-anchor='middle' font-weight='bold'>block E</text>
+<rect x='798' y='90' width='6' height='46' rx='2' fill='#f4f4f4' stroke='#bdbdbd' stroke-dasharray='2 2'/>
+<line x1='30' y1='84' x2='30' y2='89' stroke='#bdbdbd'/>
+<line x1='38' y1='84' x2='38' y2='89' stroke='#bdbdbd'/>
+<line x1='46' y1='84' x2='46' y2='89' stroke='#bdbdbd'/>
+<line x1='54' y1='84' x2='54' y2='89' stroke='#bdbdbd'/>
+<line x1='62' y1='84' x2='62' y2='89' stroke='#bdbdbd'/>
+<line x1='70' y1='84' x2='70' y2='89' stroke='#bdbdbd'/>
+<line x1='78' y1='84' x2='78' y2='89' stroke='#bdbdbd'/>
+<line x1='86' y1='84' x2='86' y2='89' stroke='#bdbdbd'/>
+<line x1='94' y1='84' x2='94' y2='89' stroke='#bdbdbd'/>
+<line x1='102' y1='84' x2='102' y2='89' stroke='#bdbdbd'/>
+<line x1='110' y1='84' x2='110' y2='89' stroke='#bdbdbd'/>
+<line x1='118' y1='84' x2='118' y2='89' stroke='#bdbdbd'/>
+<line x1='126' y1='84' x2='126' y2='89' stroke='#bdbdbd'/>
+<line x1='134' y1='84' x2='134' y2='89' stroke='#bdbdbd'/>
+<line x1='142' y1='84' x2='142' y2='89' stroke='#bdbdbd'/>
+<line x1='150' y1='84' x2='150' y2='89' stroke='#bdbdbd'/>
+<line x1='158' y1='84' x2='158' y2='89' stroke='#bdbdbd'/>
+<line x1='166' y1='84' x2='166' y2='89' stroke='#bdbdbd'/>
+<line x1='174' y1='84' x2='174' y2='89' stroke='#bdbdbd'/>
+<line x1='182' y1='84' x2='182' y2='89' stroke='#bdbdbd'/>
+<line x1='190' y1='84' x2='190' y2='89' stroke='#bdbdbd'/>
+<line x1='198' y1='84' x2='198' y2='89' stroke='#bdbdbd'/>
+<line x1='206' y1='84' x2='206' y2='89' stroke='#bdbdbd'/>
+<line x1='214' y1='84' x2='214' y2='89' stroke='#bdbdbd'/>
+<line x1='222' y1='84' x2='222' y2='89' stroke='#bdbdbd'/>
+<line x1='230' y1='84' x2='230' y2='89' stroke='#bdbdbd'/>
+<line x1='238' y1='84' x2='238' y2='89' stroke='#bdbdbd'/>
+<line x1='246' y1='84' x2='246' y2='89' stroke='#bdbdbd'/>
+<line x1='254' y1='84' x2='254' y2='89' stroke='#bdbdbd'/>
+<line x1='262' y1='84' x2='262' y2='89' stroke='#bdbdbd'/>
+<line x1='270' y1='84' x2='270' y2='89' stroke='#bdbdbd'/>
+<line x1='278' y1='84' x2='278' y2='89' stroke='#bdbdbd'/>
+<line x1='286' y1='84' x2='286' y2='89' stroke='#bdbdbd'/>
+<line x1='294' y1='84' x2='294' y2='89' stroke='#bdbdbd'/>
+<line x1='302' y1='84' x2='302' y2='89' stroke='#bdbdbd'/>
+<line x1='310' y1='84' x2='310' y2='89' stroke='#bdbdbd'/>
+<line x1='318' y1='84' x2='318' y2='89' stroke='#bdbdbd'/>
+<line x1='326' y1='84' x2='326' y2='89' stroke='#bdbdbd'/>
+<line x1='334' y1='84' x2='334' y2='89' stroke='#bdbdbd'/>
+<line x1='342' y1='84' x2='342' y2='89' stroke='#bdbdbd'/>
+<line x1='350' y1='84' x2='350' y2='89' stroke='#bdbdbd'/>
+<line x1='358' y1='84' x2='358' y2='89' stroke='#bdbdbd'/>
+<line x1='366' y1='84' x2='366' y2='89' stroke='#bdbdbd'/>
+<line x1='374' y1='84' x2='374' y2='89' stroke='#bdbdbd'/>
+<line x1='382' y1='84' x2='382' y2='89' stroke='#bdbdbd'/>
+<line x1='390' y1='84' x2='390' y2='89' stroke='#bdbdbd'/>
+<line x1='398' y1='84' x2='398' y2='89' stroke='#bdbdbd'/>
+<line x1='406' y1='84' x2='406' y2='89' stroke='#bdbdbd'/>
+<line x1='414' y1='84' x2='414' y2='89' stroke='#bdbdbd'/>
+<line x1='422' y1='84' x2='422' y2='89' stroke='#bdbdbd'/>
+<line x1='430' y1='84' x2='430' y2='89' stroke='#bdbdbd'/>
+<line x1='438' y1='84' x2='438' y2='89' stroke='#bdbdbd'/>
+<line x1='446' y1='84' x2='446' y2='89' stroke='#bdbdbd'/>
+<line x1='454' y1='84' x2='454' y2='89' stroke='#bdbdbd'/>
+<line x1='462' y1='84' x2='462' y2='89' stroke='#bdbdbd'/>
+<line x1='470' y1='84' x2='470' y2='89' stroke='#bdbdbd'/>
+<line x1='478' y1='84' x2='478' y2='89' stroke='#bdbdbd'/>
+<line x1='486' y1='84' x2='486' y2='89' stroke='#bdbdbd'/>
+<line x1='494' y1='84' x2='494' y2='89' stroke='#bdbdbd'/>
+<line x1='502' y1='84' x2='502' y2='89' stroke='#bdbdbd'/>
+<line x1='510' y1='84' x2='510' y2='89' stroke='#bdbdbd'/>
+<line x1='518' y1='84' x2='518' y2='89' stroke='#bdbdbd'/>
+<line x1='526' y1='84' x2='526' y2='89' stroke='#bdbdbd'/>
+<line x1='534' y1='84' x2='534' y2='89' stroke='#bdbdbd'/>
+<line x1='542' y1='84' x2='542' y2='89' stroke='#bdbdbd'/>
+<line x1='550' y1='84' x2='550' y2='89' stroke='#bdbdbd'/>
+<line x1='558' y1='84' x2='558' y2='89' stroke='#bdbdbd'/>
+<line x1='566' y1='84' x2='566' y2='89' stroke='#bdbdbd'/>
+<line x1='574' y1='84' x2='574' y2='89' stroke='#bdbdbd'/>
+<line x1='582' y1='84' x2='582' y2='89' stroke='#bdbdbd'/>
+<line x1='590' y1='84' x2='590' y2='89' stroke='#bdbdbd'/>
+<line x1='598' y1='84' x2='598' y2='89' stroke='#bdbdbd'/>
+<line x1='606' y1='84' x2='606' y2='89' stroke='#bdbdbd'/>
+<line x1='614' y1='84' x2='614' y2='89' stroke='#bdbdbd'/>
+<line x1='622' y1='84' x2='622' y2='89' stroke='#bdbdbd'/>
+<line x1='630' y1='84' x2='630' y2='89' stroke='#bdbdbd'/>
+<line x1='638' y1='84' x2='638' y2='89' stroke='#bdbdbd'/>
+<line x1='646' y1='84' x2='646' y2='89' stroke='#bdbdbd'/>
+<line x1='654' y1='84' x2='654' y2='89' stroke='#bdbdbd'/>
+<line x1='662' y1='84' x2='662' y2='89' stroke='#bdbdbd'/>
+<line x1='670' y1='84' x2='670' y2='89' stroke='#bdbdbd'/>
+<line x1='678' y1='84' x2='678' y2='89' stroke='#bdbdbd'/>
+<line x1='686' y1='84' x2='686' y2='89' stroke='#bdbdbd'/>
+<line x1='694' y1='84' x2='694' y2='89' stroke='#bdbdbd'/>
+<line x1='702' y1='84' x2='702' y2='89' stroke='#bdbdbd'/>
+<line x1='710' y1='84' x2='710' y2='89' stroke='#bdbdbd'/>
+<line x1='718' y1='84' x2='718' y2='89' stroke='#bdbdbd'/>
+<line x1='726' y1='84' x2='726' y2='89' stroke='#bdbdbd'/>
+<line x1='734' y1='84' x2='734' y2='89' stroke='#bdbdbd'/>
+<line x1='742' y1='84' x2='742' y2='89' stroke='#bdbdbd'/>
+<line x1='750' y1='84' x2='750' y2='89' stroke='#bdbdbd'/>
+<line x1='758' y1='84' x2='758' y2='89' stroke='#bdbdbd'/>
+<line x1='766' y1='84' x2='766' y2='89' stroke='#bdbdbd'/>
+<line x1='774' y1='84' x2='774' y2='89' stroke='#bdbdbd'/>
+<line x1='782' y1='84' x2='782' y2='89' stroke='#bdbdbd'/>
+<line x1='790' y1='84' x2='790' y2='89' stroke='#bdbdbd'/>
+<line x1='798' y1='84' x2='798' y2='89' stroke='#bdbdbd'/>
+<line x1='806' y1='84' x2='806' y2='89' stroke='#bdbdbd'/>
+<rect x='30' y='156' width='12' height='12' rx='2' fill='#257de0'/>
+<text x='48' y='166' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>LZ4 block, 37 to 3,983 bytes; decodes to exactly 4096 bytes and ends on a literal run of 5 or more</text>
+<rect x='30' y='178' width='12' height='12' rx='2' fill='#f4f4f4' stroke='#bdbdbd' stroke-dasharray='2 2'/>
+<text x='48' y='188' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>zero padding up to the next multiple of 16 (blocks C and D show the no-gap case)</text>
+<rect x='30' y='200' width='12' height='12' rx='2' fill='#f47230'/>
+<text x='48' y='210' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>a page that did not compress enough, kept plain inside the store, also on a multiple of 16</text>
+<text x='20' y='242' font-size='11' fill='#5c5c5c' text-anchor='start' font-weight='normal'>Tick marks: 16-byte boundaries. Blocks are mostly in order, so 42 percent of them cross a 4 KiB boundary of the file and still decode.</text>
+</svg>
