@@ -32,6 +32,11 @@
  * depends on output order, the next-start arithmetic is right for a nonzero phase, --end bounds
  * the bytes read.
  * 0.2.1 (2026-12-05): help text only; carving is unchanged from 0.2.0.
+ * 0.3.0 (2026-12-05): pass-through output. --expand writes the examined bytes in order with each
+ * non-overlapping decoded block replaced, in place, by its 4096 decoded bytes, so that one stream
+ * holds the plain bytes and the decompressed pages together for tools that read a whole pagefile.
+ * --map records where every stretch of that stream came from; --index moves the index off standard
+ * output. Carving and the index are unchanged from 0.2.0.
  */
 #define _FILE_OFFSET_BITS 64
 #include <errno.h>
@@ -44,7 +49,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define VERSION "0.2.1"
+#define VERSION "0.3.0"
 #define PAGE 4096
 
 /* ---- SHA-256 (FIPS 180-4), small and plain ---- */
@@ -164,6 +169,13 @@ static void usage(void) {
          "    -s, --start BYTES   first offset examined (default 0)\n"
          "    -e, --end BYTES     stop before this offset (default: end of file)\n"
          "    -o, --pages FILE    also write every decoded page (4096 bytes each, in index order)\n"
+         "    -x, --expand FILE   pass-through: write the examined bytes in order, with every block whose\n"
+         "                        overlap is 0 replaced in place by its 4096 decoded bytes; all other\n"
+         "                        bytes pass through unchanged ('-' is standard output)\n"
+         "        --map FILE      with --expand: one row per stretch of the stream: stream offset,\n"
+         "                        pagefile offset, pagefile length, stream length, kind (plain or page)\n"
+         "    -i, --index FILE    write the index to FILE instead of standard output (with --expand -\n"
+         "                        and no --index, the index is not written)\n"
          "    -m, --min-clen N    ignore blocks shorter than N compressed bytes (default 1)\n"
          "        --loose-end     accept a block that ends with a match (default: refuse)\n"
          "    -h, --help          Show this help message\n"
@@ -172,6 +184,7 @@ static void usage(void) {
          "EXAMPLES:\n"
          "    pfcarve pagefile.bin > carved.tsv\n"
          "    pfcarve --phase 8 pagefile.bin > control.tsv\n"
+         "    pfcarve --expand - --index carved.tsv --map stream.map pagefile.bin | strings -n 8\n"
          "\n"
          "DESCRIPTION:\n"
          "    Tries a strict LZ4 block decode at every candidate offset and prints, for each block that\n"
@@ -199,7 +212,7 @@ static int parse_u64(const char *s, uint64_t *v) {
 int main(int argc, char **argv) {
     uint64_t granule = 16, phase = 0, start = 0, end = 0, min_clen = 1;
     int strict_end = 1, have_end = 0;
-    const char *path = NULL, *pages_path = NULL;
+    const char *path = NULL, *pages_path = NULL, *expand_path = NULL, *map_path = NULL, *index_path = NULL;
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         uint64_t *dst = NULL;
@@ -211,9 +224,13 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "-s") || !strcmp(a, "--start")) dst = &start;
         else if (!strcmp(a, "-e") || !strcmp(a, "--end")) { dst = &end; have_end = 1; }
         else if (!strcmp(a, "-m") || !strcmp(a, "--min-clen")) dst = &min_clen;
-        else if (!strcmp(a, "-o") || !strcmp(a, "--pages")) {
-            if (++i >= argc) { fprintf(stderr, "pfcarve: %s needs a file name\n", a); return 2; }
-            pages_path = argv[i];
+        else if (!strcmp(a, "-o") || !strcmp(a, "--pages") || !strcmp(a, "-x") || !strcmp(a, "--expand") || !strcmp(a, "--map") ||
+                 !strcmp(a, "-i") || !strcmp(a, "--index")) {
+            if (++i >= argc || !argv[i][0]) { fprintf(stderr, "pfcarve: %s needs a file name\n", a); return 2; }
+            if (a[1] == 'o' || !strcmp(a, "--pages")) pages_path = argv[i];
+            else if (a[1] == 'x' || !strcmp(a, "--expand")) expand_path = argv[i];
+            else if (!strcmp(a, "--map")) map_path = argv[i];
+            else index_path = argv[i];
             continue;
         } else if (a[0] == '-' && a[1]) { fprintf(stderr, "pfcarve: unknown option %s (see --help)\n", a); return 2; }
         else if (path) { fprintf(stderr, "pfcarve: one pagefile at a time\n"); return 2; }
@@ -222,6 +239,17 @@ int main(int argc, char **argv) {
     }
     if (!path) { fprintf(stderr, "pfcarve: no pagefile given (see --help)\n"); return 2; }
     if (granule == 0 || granule > PAGE || phase >= granule) { fprintf(stderr, "pfcarve: granule is 1 to 4096 and phase is below it\n"); return 2; }
+    if (map_path && !expand_path) { fprintf(stderr, "pfcarve: --map goes with --expand\n"); return 2; }
+    if ((index_path && !strcmp(index_path, "-")) || (pages_path && !strcmp(pages_path, "-")) || (map_path && !strcmp(map_path, "-"))) {
+        fprintf(stderr, "pfcarve: only --expand can write to standard output ('-')\n");
+        return 2;
+    }
+    int expand_stdout = expand_path && !strcmp(expand_path, "-");
+    /* The index goes to --index, else to standard output unless the stream already uses it. */
+    FILE *index = NULL;
+    if (index_path) {
+        if (!(index = fopen(index_path, "w"))) { fprintf(stderr, "pfcarve: cannot write %s: %s\n", index_path, strerror(errno)); return 1; }
+    } else if (!expand_stdout) index = stdout;
     int fd = open(path, O_RDONLY);
     if (fd < 0) { fprintf(stderr, "pfcarve: cannot open %s: %s\n", path, strerror(errno)); return errno == ENOENT ? 4 : 1; }
     struct stat st;
@@ -296,18 +324,79 @@ int main(int argc, char **argv) {
         for (uint64_t s = a; s <= b; s++) claimed[s >> 3] |= (uint8_t)(1u << (s & 7));
         r->taken = 1; primary++; chained_n += r->pred; strict_n += r->strict;
     }
-    for (size_t i = 0; i < nrec; i++) {
-        struct rec *r = &recs[i];
-        printf("%llu\t%u\t%d\t%d\t%d\t%d\t%s\t%d\t%d\t%d\n", (unsigned long long)r->off, r->clen, r->seqs, r->lastlit, !r->taken, r->pred, r->hex,
-               r->pad_zero, r->succ, r->strict);
+    if (index) {
+        for (size_t i = 0; i < nrec; i++) {
+            struct rec *r = &recs[i];
+            fprintf(index, "%llu\t%u\t%d\t%d\t%d\t%d\t%s\t%d\t%d\t%d\n", (unsigned long long)r->off, r->clen, r->seqs, r->lastlit, !r->taken, r->pred,
+                    r->hex, r->pad_zero, r->succ, r->strict);
+        }
+        if (index == stdout ? fflush(stdout) : fclose(index)) { fprintf(stderr, "pfcarve: write failed on the index\n"); return 1; }
     }
-    if (fflush(stdout)) { fprintf(stderr, "pfcarve: write failed on standard output\n"); return 1; }
+
+    /* Pass 4 (--expand): the examined bytes in order, each claimed block's compressed bytes swapped
+     * for its decoded page. Claimed blocks own disjoint granule slots, so their byte ranges are
+     * disjoint and ascending in recs order. Overlap losers are never expanded. The padding after a
+     * block passes through as plain bytes, so every byte of [start, end) is either copied or is part
+     * of exactly one replaced block. */
+    uint64_t stream_bytes = 0, expanded = 0;
+    if (expand_path) {
+        FILE *xs = expand_stdout ? stdout : fopen(expand_path, "wb");
+        FILE *map = NULL;
+        if (!xs) { fprintf(stderr, "pfcarve: cannot write %s: %s\n", expand_path, strerror(errno)); return 1; }
+        if (map_path && !(map = fopen(map_path, "w"))) { fprintf(stderr, "pfcarve: cannot write %s: %s\n", map_path, strerror(errno)); return 1; }
+        if (map) fputs("stream_offset\tpagefile_offset\tpagefile_length\tstream_length\tkind\n", map);
+        uint64_t cur = start;
+        int werr = 0;
+#define EMIT_PLAIN(upto)                                                                                                                      \
+    do {                                                                                                                                      \
+        if ((upto) > cur) {                                                                                                                   \
+            uint64_t n_ = (upto) - cur;                                                                                                       \
+            if (fwrite(buf + cur, 1, (size_t)n_, xs) != n_) werr = 1;                                                                         \
+            if (map) fprintf(map, "%llu\t%llu\t%llu\t%llu\tplain\n", (unsigned long long)stream_bytes, (unsigned long long)cur,              \
+                             (unsigned long long)n_, (unsigned long long)n_);                                                                  \
+            stream_bytes += n_;                                                                                                               \
+            cur = (upto);                                                                                                                     \
+        }                                                                                                                                     \
+    } while (0)
+        for (size_t i = 0; i < nrec && !werr; i++) {
+            struct rec *r = &recs[i];
+            if (!r->taken) continue;
+            size_t consumed;
+            int seqs, lastlit;
+            uint64_t room = end - r->off;
+            size_t avail = room < (uint64_t)(PAGE + 64) ? (size_t)room : (size_t)(PAGE + 64);
+            if (r->off < cur || !decode_page(buf + r->off, avail, out, strict_end, &consumed, &seqs, &lastlit) || consumed != r->clen) {
+                fprintf(stderr, "pfcarve: internal error re-decoding the block at %llu\n", (unsigned long long)r->off);
+                return 1;
+            }
+            EMIT_PLAIN(r->off);
+            if (fwrite(out, 1, PAGE, xs) != PAGE) werr = 1;
+            if (map) fprintf(map, "%llu\t%llu\t%u\t%d\tpage\n", (unsigned long long)stream_bytes, (unsigned long long)r->off, r->clen, PAGE);
+            stream_bytes += PAGE;
+            cur = r->off + r->clen;
+            expanded++;
+        }
+        EMIT_PLAIN(end);
+#undef EMIT_PLAIN
+        if (map && fclose(map)) werr = 1;
+        if (expand_stdout ? fflush(stdout) : fclose(xs)) werr = 1;
+        if (werr) { fprintf(stderr, "pfcarve: write failed on the expanded stream or its map\n"); return 1; }
+    }
     fprintf(stderr,
             "pfcarve %s: %s bytes %llu to %llu examined (%llu bytes), granule %llu phase %llu, %s end rule; "
             "%llu offsets tried, %llu blocks decoded (%llu chained to the block before, %llu with all three store properties), "
-            "%llu more overlapping decodes\n",
+            "%llu more overlapping decodes%s\n",
             VERSION, path, (unsigned long long)start, (unsigned long long)end, (unsigned long long)(end - start), (unsigned long long)granule,
             (unsigned long long)phase, strict_end ? "strict" : "loose", (unsigned long long)tried, (unsigned long long)primary,
-            (unsigned long long)chained_n, (unsigned long long)strict_n, (unsigned long long)(nrec - primary));
+            (unsigned long long)chained_n, (unsigned long long)strict_n, (unsigned long long)(nrec - primary),
+            index ? "" : "; index not written (stream on standard output, no --index)");
+    if (expand_path)
+        fprintf(stderr, "pfcarve %s: expanded stream %llu bytes: %llu bytes passed through, %llu blocks replaced by their decoded pages\n", VERSION,
+                (unsigned long long)stream_bytes, (unsigned long long)(stream_bytes - expanded * PAGE), (unsigned long long)expanded);
+    free(order);
+    free(claimed);
+    free(recs);
+    munmap((void *)buf, size);
+    close(fd);
     return 0;
 }

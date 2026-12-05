@@ -14,6 +14,8 @@
 #   (or 400 blocks), holds HOLD seconds (default 90), frees everything and reports "hog".
 # mcoff: turns memory compression off (takes effect after a restart) and reports "mcoff".
 #
+# chrome: installs Chrome from kit/chrome.msi and reports its version ("chrome"); used by the
+#   browser demonstration in demo/.
 # noexpire: sets the signed-in lab user's password to never expire and reports ("noexpire"), so
 #   that the guest's automatic sign-in still works after a restart. info: reports "ctinfo" only.
 # arm [HOLD]: the compression-off control. Turns memory compression off, registers a startup task
@@ -143,6 +145,21 @@ public static class CtPlant {
         }
     }
     "info" { Report "ctinfo" (Info) }
+    "chrome" {
+        # Browser demonstration: install Chrome from kit/chrome.msi (the enterprise MSI) and report
+        # the installed version. Runs elevated, inside the run's own disk overlay.
+        $ok = $true; $err = ""; $exe = "C:\Program Files\Google\Chrome\Application\chrome.exe"
+        $ProgressPreference = "SilentlyContinue"  # Windows PowerShell's progress bar slows a large download several times over
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri "$H/kit/chrome.msi" -OutFile "C:\chrome.msi" -ErrorAction Stop
+            $p = Start-Process msiexec.exe -ArgumentList "/i", "C:\chrome.msi", "/qn", "/norestart" -Wait -PassThru
+            if ($p.ExitCode -ne 0) { $ok = $false; $err = "msiexec exit $($p.ExitCode)" }
+        } catch { $ok = $false; $err = "$_" }
+        Remove-Item "C:\chrome.msi" -ErrorAction SilentlyContinue
+        $ver = if (Test-Path $exe) { (Get-Item $exe).VersionInfo.ProductVersion } else { "" }
+        if (-not $ver) { $ok = $false }
+        Report "chrome" @{ ok = $ok; error = $err; version = "$ver"; info = (Info) }
+    }
     "hog" {
         $hold = if ($Arg) { [int]$Arg } else { 90 }
         $before = Info

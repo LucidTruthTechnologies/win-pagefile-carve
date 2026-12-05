@@ -1,0 +1,43 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='860' height='320' viewBox='0 0 860 320' role='img' aria-label='pfcarve --expand: one stream with the plain bytes and the decoded pages (schematic)' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>
+<title>pfcarve --expand: one stream with the plain bytes and the decoded pages (schematic)</title>
+<rect width='860' height='320' fill='#ffffff'/>
+<text x='20' y='30' font-size='16' fill='#1f1f1f' text-anchor='start' font-weight='bold'>pfcarve --expand: one stream with the plain bytes and the decoded pages (schematic)</text>
+<text x='20' y='52' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>Bytes are written in pagefile order. A block with overlap 0 is replaced in place by the 4096 bytes it decodes to.</text>
+<text x='20' y='86' font-size='12' fill='#1f1f1f' text-anchor='start' font-weight='bold'>pagefile.sys</text>
+<text x='20' y='252' font-size='12' fill='#1f1f1f' text-anchor='start' font-weight='bold'>expanded stream</text>
+<rect x='30' y='96' width='118' height='40' rx='2' fill='#f47230'/>
+<rect x='30' y='196' width='118' height='40' rx='2' fill='#f47230'/>
+<text x='90.0' y='120.0' font-size='11' fill='#ffffff' text-anchor='middle' font-weight='bold'>plain</text>
+<text x='90.0' y='220.0' font-size='11' fill='#ffffff' text-anchor='middle' font-weight='bold'>plain</text>
+<polygon points='30,136 148,136 148,196 30,196' fill='#fde3d6' stroke='none'/>
+<rect x='150' y='96' width='48' height='40' rx='2' fill='#257de0'/>
+<rect x='150' y='196' width='148' height='40' rx='2' fill='#00b894'/>
+<text x='175.0' y='120.0' font-size='11' fill='#ffffff' text-anchor='middle' font-weight='bold'>block A</text>
+<text x='225.0' y='220.0' font-size='11' fill='#ffffff' text-anchor='middle' font-weight='bold'>page from block A</text>
+<polygon points='150,136 198,136 298,196 150,196' fill='#d6e7fa' stroke='none'/>
+<rect x='200' y='96' width='6' height='40' rx='2' fill='#f4f4f4' stroke='#bdbdbd' stroke-dasharray='2 2'/>
+<rect x='300' y='196' width='6' height='40' rx='2' fill='#f4f4f4' stroke='#bdbdbd' stroke-dasharray='2 2'/>
+<polygon points='200,136 206,136 306,196 300,196' fill='#f4f4f4' stroke='none'/>
+<rect x='208' y='96' width='68' height='40' rx='2' fill='#257de0'/>
+<rect x='308' y='196' width='148' height='40' rx='2' fill='#00b894'/>
+<text x='243.0' y='120.0' font-size='11' fill='#ffffff' text-anchor='middle' font-weight='bold'>block B</text>
+<text x='383.0' y='220.0' font-size='11' fill='#ffffff' text-anchor='middle' font-weight='bold'>page from block B</text>
+<polygon points='208,136 276,136 456,196 308,196' fill='#d6e7fa' stroke='none'/>
+<rect x='278' y='96' width='148' height='40' rx='2' fill='#f47230'/>
+<rect x='458' y='196' width='148' height='40' rx='2' fill='#f47230'/>
+<text x='353.0' y='120.0' font-size='11' fill='#ffffff' text-anchor='middle' font-weight='bold'>page stored plain</text>
+<text x='533.0' y='220.0' font-size='11' fill='#ffffff' text-anchor='middle' font-weight='bold'>page stored plain</text>
+<polygon points='278,136 426,136 606,196 458,196' fill='#fde3d6' stroke='none'/>
+<rect x='428' y='96' width='56' height='40' rx='2' fill='#257de0'/>
+<rect x='608' y='196' width='148' height='40' rx='2' fill='#00b894'/>
+<text x='457.0' y='120.0' font-size='11' fill='#ffffff' text-anchor='middle' font-weight='bold'>block C</text>
+<text x='683.0' y='220.0' font-size='11' fill='#ffffff' text-anchor='middle' font-weight='bold'>page from block C</text>
+<polygon points='428,136 484,136 756,196 608,196' fill='#d6e7fa' stroke='none'/>
+<rect x='30' y='266' width='12' height='12' rx='2' fill='#257de0'/>
+<text x='48' y='276' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>compressed block (LZ4)</text>
+<rect x='280' y='266' width='12' height='12' rx='2' fill='#00b894'/>
+<text x='298' y='276' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>its 4096 decoded bytes</text>
+<rect x='530' y='266' width='12' height='12' rx='2' fill='#f47230'/>
+<text x='548' y='276' font-size='12' fill='#5c5c5c' text-anchor='start' font-weight='normal'>copied unchanged</text>
+<text x='20' y='312' font-size='11' fill='#5c5c5c' text-anchor='start' font-weight='normal'>--map records each stretch: stream offset, pagefile offset, the two lengths, plain or page.</text>
+</svg>

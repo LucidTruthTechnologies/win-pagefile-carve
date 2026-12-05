@@ -220,12 +220,83 @@ def test_off_granule_control_finds_no_planted_block(kit, carved):
 
 def test_carver_help_version_and_usage_errors(carved):
     exe, pf, _ = carved
-    assert subprocess.run([str(exe), "--version"], capture_output=True, text=True).stdout.strip() == "0.2.1"
+    assert subprocess.run([str(exe), "--version"], capture_output=True, text=True).stdout.strip() == "0.3.0"
     h = subprocess.run([str(exe), "-h"], capture_output=True, text=True)
     assert h.returncode == 0 and "USAGE:" in h.stdout and "not proof of a real page" in h.stdout
     assert subprocess.run([str(exe)], capture_output=True).returncode == 2
     assert subprocess.run([str(exe), "--granule", "0", str(pf)], capture_output=True).returncode == 2
     assert subprocess.run([str(exe), "/nonexistent/pf"], capture_output=True).returncode == 4
+
+
+def _read_map(path):
+    lines = path.read_text().splitlines()
+    assert lines[0] == "stream_offset\tpagefile_offset\tpagefile_length\tstream_length\tkind"
+    return [(int(a), int(b), int(c), int(d), k) for a, b, c, d, k in (line.split("\t") for line in lines[1:])]
+
+
+def test_expand_replaces_claimed_blocks_and_passes_everything_else_through(carved, tmp_path):
+    exe, pf, _ = carved
+    data = pf.read_bytes()
+    xs, mp, ix = tmp_path / "x.bin", tmp_path / "x.map", tmp_path / "x.tsv"
+    r = subprocess.run([str(exe), "--expand", str(xs), "--map", str(mp), "--index", str(ix), str(pf)],
+                       capture_output=True, text=True, check=True)
+    assert r.stdout == ""  # the index went to --index
+    rows = [line.split("\t") for line in ix.read_text().splitlines()]
+    claimed = sorted((int(x[0]), int(x[1]), x[6]) for x in rows if x[4] == "0")
+    assert claimed  # the page segments must be exactly these rows: overlap losers are never expanded
+    stream = xs.read_bytes()
+    # length: every claimed block grows from its compressed length to one page
+    assert len(stream) == len(data) + sum(PAGE - c for _, c, _ in claimed)
+    segs = _read_map(mp)
+    assert [s for s in segs if s[4] == "page"] == [(s[0], o, c, PAGE, "page") for s, (o, c, _) in
+                                                   zip([s for s in segs if s[4] == "page"], claimed)]
+    pos, src = 0, 0
+    pages = iter(claimed)
+    for so, po, plen, slen, kind in segs:
+        assert so == pos and po == src  # contiguous in both the stream and the pagefile
+        chunk = stream[so:so + slen]
+        if kind == "plain":
+            assert chunk == data[po:po + plen]  # passed through byte for byte
+        else:
+            _, _, sha = next(pages)
+            assert hashlib.sha256(chunk).hexdigest() == sha == hashlib.sha256(lz4raw.decode(data, po).out).hexdigest()
+        pos, src = so + slen, po + plen
+    assert pos == len(stream) and src == len(data)
+    assert f"{len(claimed)} blocks replaced" in r.stderr
+
+
+def test_expand_to_standard_output_matches_the_file_and_skips_the_index(carved, tmp_path):
+    exe, pf, _ = carved
+    xs = tmp_path / "x.bin"
+    subprocess.run([str(exe), "-x", str(xs), "-i", str(tmp_path / "i.tsv"), str(pf)], check=True, capture_output=True)
+    r = subprocess.run([str(exe), "--expand", "-", str(pf)], capture_output=True, check=True)
+    assert r.stdout == xs.read_bytes() and b"index not written" in r.stderr
+    # usage errors: a map without a stream, and anything but the stream on standard output
+    assert subprocess.run([str(exe), "--map", str(tmp_path / "m"), str(pf)], capture_output=True).returncode == 2
+    assert subprocess.run([str(exe), "-x", "-", "-i", "-", str(pf)], capture_output=True).returncode == 2
+
+
+def test_expand_honors_start_and_end(carved, tmp_path):
+    exe, pf, _ = carved
+    data = pf.read_bytes()
+    a, b = 8192, len(data) // 2
+    xs, mp = tmp_path / "x.bin", tmp_path / "x.map"
+    subprocess.run([str(exe), "-s", str(a), "-e", str(b), "-x", str(xs), "--map", str(mp), "-i", str(tmp_path / "i"), str(pf)],
+                   check=True, capture_output=True)
+    segs = _read_map(mp)
+    assert segs[0][1] == a and segs[-1][1] + segs[-1][2] == b
+    assert sum(s[3] for s in segs) == xs.stat().st_size
+
+
+def test_carver_pages_match_liblz4(carved):
+    lz4block = pytest.importorskip("lz4.block")  # an independent decoder: the LZ4 project's own library
+    exe, pf, _ = carved
+    data = pf.read_bytes()
+    rows, _ = _carve(exe, pf)
+    for r in rows:
+        off, clen = int(r[0]), int(r[1])
+        out = lz4block.decompress(data[off:off + clen], uncompressed_size=PAGE)
+        assert hashlib.sha256(out).hexdigest() == r[6]
 
 
 def test_locator_and_scorer_put_cut_blocks_in_the_denominator(kit, carved):

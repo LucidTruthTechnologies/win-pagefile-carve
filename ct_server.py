@@ -2,7 +2,8 @@
 
     python3 ct_server.py --kit DIR --log-dir DIR [--bind 192.168.122.1] [--port 6969]
 
-    GET  /kit/<file>   a file directly inside --kit (no subfolders)
+    GET  /kit/<file>   a file directly inside --kit (no subfolders); .html, .jpg, .png and .css are
+                       sent with their own content type, anything else as application/octet-stream
     GET  /status       {"collected": N}
     POST /collect      one JSON report from the guest, appended to <log-dir>/collect.jsonl
 
@@ -20,8 +21,9 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 MAX_REPORT = 64 << 20
+CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".jpg": "image/jpeg", ".png": "image/png", ".css": "text/css"}
 
 
 def make_server(kit: Path, log_dir: Path, bind: str, port: int) -> ThreadingHTTPServer:
@@ -55,7 +57,8 @@ def make_server(kit: Path, log_dir: Path, bind: str, port: int) -> ThreadingHTTP
                 return
             f = kit / m.group(1)
             self.send_response(200)
-            self.send_header("Content-Type", "application/octet-stream")
+            # a browser has to be told what a page and its pictures are, or it downloads them
+            self.send_header("Content-Type", CONTENT_TYPES.get(f.suffix.lower(), "application/octet-stream"))
             self.send_header("Content-Length", str(f.stat().st_size))
             self.end_headers()
             if self.command != "HEAD":

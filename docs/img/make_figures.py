@@ -176,7 +176,44 @@ def layout():
     (OUT / "layout.svg").write_text(svg(w, h, b, title))
 
 
+def passthrough():
+    """Schematic of pfcarve --expand: plain bytes copied, each claimed block swapped for its page."""
+    title = "pfcarve --expand: one stream with the plain bytes and the decoded pages (schematic)"
+    w, h = 860, 320
+    TINT = {"plain": "#fde3d6", "block": "#d6e7fa", "pad": "#f4f4f4"}  # light versions, drawn without transparency
+    b = [text(20, 30, title, 16, weight="bold"),
+         text(20, 52, "Bytes are written in pagefile order. A block with overlap 0 is replaced in place by the 4096 bytes it decodes to.", 12, INK2)]
+    y1, y2, bh = 96, 196, 40
+    b.append(text(20, y1 - 10, "pagefile.sys", 12, INK, weight="bold"))
+    b.append(text(20, y2 + bh + 16, "expanded stream", 12, INK, weight="bold"))
+    # (kind, width in the pagefile, width in the stream, label)
+    segs = [("plain", 120, 120, "plain"), ("block", 50, 150, "block A"), ("pad", 8, 8, ""),
+            ("block", 70, 150, "block B"), ("plain", 150, 150, "page stored plain"), ("block", 58, 150, "block C")]
+    xa = xb = 30
+    for kind, wa, wb, label in segs:
+        color = {"plain": ORANGE, "block": BLUE, "pad": "#f4f4f4"}[kind]
+        stroke = " stroke='#bdbdbd' stroke-dasharray='2 2'" if kind == "pad" else ""
+        b.append(f"<rect x='{xa}' y='{y1}' width='{wa - 2}' height='{bh}' rx='2' fill='{color}'{stroke}/>")
+        out_color = AQUA if kind == "block" else color
+        b.append(f"<rect x='{xb}' y='{y2}' width='{wb - 2}' height='{bh}' rx='2' fill='{out_color}'{stroke}/>")
+        if label:
+            b.append(text(xa + wa / 2, y1 + bh / 2 + 4, label if kind != "plain" or wa > 100 else "", 11, SURFACE, "middle", "bold"))
+            out_label = f"page from {label}" if kind == "block" else label
+            b.append(text(xb + wb / 2, y2 + bh / 2 + 4, out_label, 11, SURFACE, "middle", "bold"))
+        b.append(f"<polygon points='{xa},{y1 + bh} {xa + wa - 2},{y1 + bh} {xb + wb - 2},{y2} {xb},{y2}' fill='{TINT[kind]}' stroke='none'/>")
+        xa += wa
+        xb += wb
+    ly = y2 + bh + 40
+    for i, (label, color) in enumerate([("compressed block (LZ4)", BLUE), ("its 4096 decoded bytes", AQUA),
+                                        ("copied unchanged", ORANGE)]):
+        b.append(f"<rect x='{30 + i * 250}' y='{ly - 10}' width='12' height='12' rx='2' fill='{color}'/>")
+        b.append(text(48 + i * 250, ly, label, 12, INK2))
+    b.append(text(20, h - 8, "--map records each stretch: stream offset, pagefile offset, the two lengths, plain or page.", 11, INK2))
+    (OUT / "passthrough.svg").write_text(svg(w, h, b, title))
+
+
 if __name__ == "__main__":
+    passthrough()
     layout()
     placement()
     per_class()

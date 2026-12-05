@@ -33,7 +33,17 @@ gcc -O2 -Wall -Wextra -o pfcarve pfcarve.c
 
 The build has been tested with `gcc` on Linux only. It should build on macOS with `cc` and on Windows under WSL, but neither has been tried; if you build it elsewhere, a report of what happened is welcome.
 
-The Python files need Python 3.10 or later. `ct_locate.py` also needs `numpy`; the rest use the standard library only. The test suite needs `pytest` (the locator tests are skipped when `numpy` is missing):
+### What the Ubuntu build was tested with
+
+Version 0.3.0 was built and tested as a compiled tool on Ubuntu 24.04.5 LTS with `gcc` 13.3.0, on two machines:
+
+- `gcc -O2 -Wall -Wextra -Werror` builds with no warnings.
+- A build with AddressSanitizer and UndefinedBehaviorSanitizer (`gcc -O1 -g -fsanitize=address,undefined`) ran over two real Windows 11 pagefiles, in the default mode and with `--expand`, with no sanitizer report.
+- Every block the carver decoded in those pagefiles was decoded again by the LZ4 project's own library (`liblz4`, through the Python `lz4` package). Every row with the strict flag set decoded to the same page hash. The few rows liblz4 refused end in a way the LZ4 format forbids and `pfcarve` does not check (a final literal run shorter than 5 bytes, for example); none has the strict flag. The test suite runs the same comparison on its synthetic pagefile when the `lz4` package is installed.
+
+The figures are in [The cat-gallery demonstration](cat-demo.md#the-compiled-tool-on-ubuntu).
+
+The Python files need Python 3.10 or later. `ct_locate.py` and `demo/refscan.py` also need `numpy`, and `demo/cat_kit.py` needs Pillow; the rest use the standard library only. The test suite needs `pytest` (the locator tests are skipped when `numpy` is missing):
 
 ```bash
 python3 -m pytest -q tests/
@@ -79,6 +89,8 @@ flowchart LR
     B -->|"pfcarve"| C["carved.tsv<br/>one row per decoded block"]
     B -->|"pfcarve --pages"| D["pages.bin<br/>4096 bytes per row"]
     B -->|"pfcarve --phase 8"| E["control-8.tsv<br/>off-unit control"]
+    B -->|"pfcarve --expand"| X["expanded stream<br/>plain bytes plus decoded pages<br/>(with --map)"]
+    X --> Y["File carvers, strings,<br/>bulk_extractor"]
     C --> F["Hash lookups"]
     D --> G["String and keyword search"]
     B --> H["Plaintext search of the pagefile<br/>(pages stored plain)"]
@@ -91,7 +103,7 @@ flowchart LR
 The index of decoded blocks goes to standard output. A one-line summary goes to standard error, always, including when nothing is found, so you can tell "examined and found nothing" from "did not examine". For the small test file built in the next section it reads:
 
 ```text
-pfcarve 0.2.1: /tmp/demo.bin bytes 0 to 65536 examined (65536 bytes), granule 16 phase 0, strict end rule; 4096 offsets tried, 2 blocks decoded (1 chained to the block before, 2 with all three store properties), 0 more overlapping decodes
+pfcarve 0.3.0: /tmp/demo.bin bytes 0 to 65536 examined (65536 bytes), granule 16 phase 0, strict end rule; 4096 offsets tried, 2 blocks decoded (1 chained to the block before, 2 with all three store properties), 0 more overlapping decodes
 ```
 
 To also keep the decoded pages:
@@ -111,6 +123,9 @@ To also keep the decoded pages:
 | `-s`, `--start BYTES` | 0 | First offset examined. |
 | `-e`, `--end BYTES` | end of file | Stop before this offset. |
 | `-o`, `--pages FILE` | none | Also write every decoded page, 4096 bytes each, in index order. |
+| `-x`, `--expand FILE` | none | Pass-through: write the bytes examined, in order, with every block whose overlap is 0 replaced in place by its 4096 decoded bytes. Everything else passes through unchanged. `-` writes to standard output. See [Pass-through](#pass-through-one-stream-for-tools-that-read-a-whole-pagefile). |
+| `--map FILE` | none | With `--expand`: where every stretch of the stream came from in the pagefile. |
+| `-i`, `--index FILE` | standard output | Write the index to FILE. With `--expand -` and no `--index`, the index is not written. |
 | `-m`, `--min-clen N` | 1 | Ignore blocks shorter than N compressed bytes. |
 | `--loose-end` | off | Accept a block that ends with a match. Every planted block in the study ended with a literal run, so the default refuses a block that does not. |
 | `-h`, `--help` | | Show the help text. |
@@ -142,6 +157,61 @@ That prints two rows, the first at offset 4096 with a compressed length of 71 an
 4096  71   2  5  0  0  ec5472468ce7895a8ed98c8637b2ccc0686e269aae0dcdd0eab05ed2421f4125  1  1  1
 4176  281  2  5  0  1  c8f5d0341d54d951a71b136e6e2afcb14d11ed8489a7ae126a8fee0df6ecf193  1  0  1
 ```
+
+The same file through the pass-through mode:
+
+```bash
+./pfcarve --expand /tmp/demo.x --map /tmp/demo.map --index /tmp/demo.tsv /tmp/demo.bin
+cat /tmp/demo.map
+```
+
+The summary gains a second line, `expanded stream 73376 bytes: 65184 bytes passed through, 2 blocks replaced by their decoded pages`, and the map shows each block's few compressed bytes become 4096 in the stream, with the 9 bytes of zero padding between them passed through:
+
+```text
+stream_offset  pagefile_offset  pagefile_length  stream_length  kind
+0              0                4096             4096           plain
+4096           4096             71               4096           page
+8192           4167             9                9              plain
+8201           4176             281              4096           page
+12297          4457             61079            61079          plain
+```
+
+### Pass-through: one stream for tools that read a whole pagefile
+
+File carvers, `strings`, `bulk_extractor`, YARA and the like read a pagefile from end to end. Run on the pagefile itself, they see the pages Windows stored plain and miss most of what is inside a compressed block (only bytes the compressor kept as literals are readable). Run on `pages.bin`, they see the decoded pages and miss everything stored plain. `--expand` gives them both in one stream:
+
+```bash
+./pfcarve --expand expanded.bin --map expanded.map --index carved.tsv pagefile.bin
+```
+
+`expanded.bin` holds the bytes examined, in pagefile order. Each block with overlap 0 in the index is swapped, in place, for the 4096 bytes it decodes to; every other byte, including the zero padding after a block, is copied through unchanged. Overlap losers are never expanded. The stream's length is the number of bytes examined (all of the file unless `--start` or `--end` is given) plus, for each expanded block, 4096 minus its compressed length.
+
+![Pass-through: plain stretches of the pagefile are copied unchanged, and each compressed block is replaced in place by its 4096 decoded bytes](img/passthrough.svg)
+
+To pipe it instead of writing it:
+
+```bash
+./pfcarve --expand - --index carved.tsv --map expanded.map pagefile.bin | strings -n 8 | grep -i cat
+./pfcarve --expand - --index carved.tsv --map expanded.map pagefile.bin | foremost -t jpg,png -o carved-files
+```
+
+Because offsets in the stream are not offsets in the pagefile, keep the map. It is a tab-separated file with a header row and one row per stretch:
+
+| Column | Meaning |
+|---|---|
+| stream_offset | Where the stretch starts in the stream. |
+| pagefile_offset | Where it came from in the pagefile. |
+| pagefile_length | Bytes it occupies in the pagefile: the copied length for `plain`, the compressed length for `page`. |
+| stream_length | Bytes it occupies in the stream: the same as pagefile_length for `plain`, 4096 for `page`. |
+| kind | `plain` (copied) or `page` (a decoded block). |
+
+To trace a hit at stream offset `S` back to the pagefile, find the last row whose stream_offset is at or below `S`. In a `plain` row the pagefile offset is `pagefile_offset + (S - stream_offset)`; in a `page` row the hit is inside the page decoded from the block at `pagefile_offset`, and that block's row in the index gives its hash:
+
+```bash
+awk -F'\t' -v s=S 'NR > 1 && $1 <= s { r = $0 } END { print r }' expanded.map
+```
+
+Two cautions. A false decode that happens to claim plain data replaces those plain bytes in the stream, so search the pagefile itself as well, as you would without `--expand`. And a decoded page next to another decoded page in the stream was next to it in the pagefile, not necessarily in memory: a file a carver rebuilds across page boundaries is a candidate, to be checked against the pages it spans.
 
 ## Reading the output
 
@@ -218,4 +288,5 @@ If a result matters, test it: plant content you know on a machine like the one y
 | `ct_locate.py` | Finds planted pages in an extracted pagefile and reads the format off them. |
 | `ct_score.py` | Scores `pfcarve` output against the manifest. |
 | `run_ct.sh`, `pf_extract.sh`, `guest_signin.py` | Lab drivers for the study's virtual machine controller; replace them to repeat the study elsewhere. |
+| `demo/` | The [cat-gallery demonstration](cat-demo.md): `cat_kit.py` (gallery and references), `run_cat.sh` (lab driver), `refscan.py` (what of each picture is in a pagefile or stream), `cat-sources.json` (the photos). |
 | `tests/` | The test suite. |
