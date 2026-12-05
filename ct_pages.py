@@ -2,9 +2,9 @@
 
 2026-12-04.
 
-    python3 lab/mcstore/ct_pages.py build --seed SEED --out DIR [--train N] [--real N] [--test N]
+    python3 ct_pages.py build --seed SEED --out DIR [--train N] [--real N] [--test N]
                                           [--src DIR ...]
-    python3 lab/mcstore/ct_pages.py check DIR
+    python3 ct_pages.py check DIR
 
 `build` writes DIR/blob.bin (4 KiB pages, shuffled) and DIR/manifest.json. Every byte comes
 from SEED (SHAKE-256) or from files under --src, so the host knows each planted page before the

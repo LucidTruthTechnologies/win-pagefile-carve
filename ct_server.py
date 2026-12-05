@@ -2,7 +2,7 @@
 
 2026-12-04.
 
-    python3 lab/mcstore/ct_server.py --kit DIR --log-dir DIR [--bind 192.168.122.1] [--port 6969]
+    python3 ct_server.py --kit DIR --log-dir DIR [--bind 192.168.122.1] [--port 6969]
 
     GET  /kit/<file>   a file directly inside --kit (no subfolders)
     GET  /status       {"collected": N}

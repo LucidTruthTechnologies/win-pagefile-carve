@@ -27,7 +27,7 @@ A chosen-text study: plant pages whose content is known, force them out, and com
 
 4. `ct_locate.py PAGEFILE --manifest ... --blob ...` (known-plaintext side) finds the middle 12 bytes of every marker at every byte offset and classes each planted page as stored plain, decoded exactly from some block start, partial (the block stops matching, with whether that is at a 4 KiB boundary of the file), plain and split at a 4 KiB boundary, or with no start in front of it. Over the exact blocks it reports start alignment, what lies between every pair of neighbors, compressed length by class and the shape of the last sequence.
 
-5. `pfcarve PAGEFILE > index.tsv` (C, no dependencies; `gcc -O2 -o pfcarve lab/mcstore/pfcarve.c`) uses none of the planted content. It tries a strict LZ4 block decode at every candidate offset and prints, for each page that decodes to exactly 4096 bytes, its offset, compressed length, SHA-256 and flags (overlap, chained, zero padding, successor, strict). Overlapping decodes are settled by support, not by which came first. `lz4raw.py` is the slow reference decoder with the same rules.
+5. `pfcarve PAGEFILE > index.tsv` (C, no dependencies; `gcc -O2 -o pfcarve pfcarve.c`) uses none of the planted content. It tries a strict LZ4 block decode at every candidate offset and prints, for each page that decodes to exactly 4096 bytes, its offset, compressed length, SHA-256 and flags (overlap, chained, zero padding, successor, strict). Overlapping decodes are settled by support, not by which came first. `lz4raw.py` is the slow reference decoder with the same rules.
 
 6. `ct_score.py` compares the carver's index with the manifest. Its help text states what each number divides by and what it leaves out.
 
@@ -168,16 +168,16 @@ Not re-verified here. Earlier sources record one pagefile-only decompressor (Øs
 ## Repeating it
 
 ```bash
-# on the WinLab host, from the lab checkout, with no other run active
-gcc -O2 -Wall -Wextra -o pfcarve lab/mcstore/pfcarve.c
-lab/mcstore/run_ct.sh CTX001                 # about 12 minutes; RUNTAG is also the seed
-lab/mcstore/pf_extract.sh "$(cat /mnt/lab/winlab/mcstore/CTX001/run_id)" CTX001
+# on the WinLab host, from this checkout, with the memory-hog script at $HOG_DIR/lab/windows/go.ps1 and no other run active
+gcc -O2 -Wall -Wextra -o pfcarve pfcarve.c
+./run_ct.sh CTX001                 # about 12 minutes; RUNTAG is also the seed
+./pf_extract.sh "$(cat /mnt/lab/winlab/mcstore/CTX001/run_id)" CTX001
 R=/mnt/lab/winlab/mcstore/CTX001
-python3 lab/mcstore/ct_locate.py $R/pf/pressure-pagefile.bin --manifest $R/manifest.json --blob $R/kit/blob.bin --out $R/located.json
+python3 ct_locate.py $R/pf/pressure-pagefile.bin --manifest $R/manifest.json --blob $R/kit/blob.bin --out $R/located.json
 ./pfcarve $R/pf/pressure-pagefile.bin > $R/carved.tsv
 ./pfcarve $R/pf/pre-pagefile.bin > $R/carved-pre.tsv
 ./pfcarve --phase 1 $R/pf/pressure-pagefile.bin > $R/carved-p1.tsv
-python3 lab/mcstore/ct_score.py --manifest $R/manifest.json --carved $R/carved.tsv --bytes "$(stat -c %s $R/pf/pressure-pagefile.bin)" \
+python3 ct_score.py --manifest $R/manifest.json --carved $R/carved.tsv --bytes "$(stat -c %s $R/pf/pressure-pagefile.bin)" \
   --located $R/located.json --pre-carved $R/carved-pre.tsv --control phase1=$R/carved-p1.tsv --out $R/score.json
 ```
 

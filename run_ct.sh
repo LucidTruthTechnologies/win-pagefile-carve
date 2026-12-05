@@ -2,8 +2,8 @@
 # run_ct.sh - one chosen-text pagefile run on a WinLab host.
 #
 # USAGE:
-#   lab/mcstore/run_ct.sh RUNTAG [--mcoff] [--hold=SECONDS] [--dry-run]
-#   lab/mcstore/run_ct.sh -h | --help | -v | --version
+#   ./run_ct.sh RUNTAG [--mcoff] [--hold=SECONDS] [--dry-run]
+#   ./run_ct.sh -h | --help | -v | --version
 #
 # OPTIONS:
 #   RUNTAG        six letters or digits; also the seed of the planted blob
@@ -22,10 +22,10 @@
 #   released) -> acquire pressure -> net down -> run end (post, shutdown, post-shutdown) -> server down.
 #   Every step goes to $R/driver.log with a UTC time stamp. Results: $R = MCSTORE_ROOT/RUNTAG.
 #
-# ENVIRONMENT: WINLAB (~/.local/bin/winlab), MCSTORE_ROOT (/mnt/lab/winlab/mcstore), HOG_DIR (~/src/hog),
-#   WINLAB_PYTHON (~/.local/share/pipx/venvs/winlab/bin/python, runs guest_signin.py)
+# ENVIRONMENT: WINLAB (~/.local/bin/winlab), MCSTORE_ROOT (/mnt/lab/winlab/mcstore), HOG_DIR (~/src/hog,
+#   which supplies lab/windows/go.ps1 only), WINLAB_PYTHON (~/.local/share/pipx/venvs/winlab/bin/python, runs guest_signin.py)
 # EXIT: 0 done, 2 usage, 3 a server already listens, winlab refused or the sign-in failed, 4 the guest never reported a step
-VERSION="0.3.0"
+VERSION="0.4.0"
 set -uo pipefail
 case "${1:-}" in -h|--help|"") sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; -v|--version) echo "$VERSION"; exit 0;; esac
 TAG=$1; MCOFF=""; HOLD=180; DRY=""
@@ -38,7 +38,8 @@ done
 [[ "$HOLD" =~ ^[0-9]+$ ]] || { echo "run_ct.sh: --hold takes seconds" >&2; exit 2; }
 W=${WINLAB:-$HOME/.local/bin/winlab}
 R=${MCSTORE_ROOT:-/mnt/lab/winlab/mcstore}/$TAG
-LAB=${HOG_DIR:-$HOME/src/hog}
+LAB=${HOG_DIR:-$HOME/src/hog}   # only for the memory-hog script, lab/windows/go.ps1
+HERE=$(cd "$(dirname "$0")" && pwd)           # this study's own scripts
 H=http://192.168.122.1:6969
 LOG=$R/driver.log
 
@@ -65,14 +66,14 @@ if [ -n "$DRY" ]; then echo "DRY RUN: $TAG${MCOFF:+ mcoff=$MCOFF} hold $HOLD; R=
 else
   mkdir -p "$R/kit" "$R/log"; touch "$R/log/collect.jsonl"; rm -f "$R/kit/ctstop"
 fi
-if [ -n "$DRY" ]; then echo "  python3 \$LAB/lab/mcstore/ct_pages.py build --seed $TAG --out \$R/kit  (only when \$R/kit/blob.bin is absent)"
+if [ -n "$DRY" ]; then echo "  python3 \$HERE/ct_pages.py build --seed $TAG --out \$R/kit  (only when \$R/kit/blob.bin is absent)"
 elif [ ! -f "$R/kit/blob.bin" ]; then
-  python3 "$LAB/lab/mcstore/ct_pages.py" build --seed "$TAG" --out "$R/kit" >>"$LOG" 2>&1 || { say "ABORT: blob build failed"; exit 2; }
+  python3 "$HERE/ct_pages.py" build --seed "$TAG" --out "$R/kit" >>"$LOG" 2>&1 || { say "ABORT: blob build failed"; exit 2; }
   mv "$R/kit/manifest.json" "$R/manifest.json"   # the guest can fetch anything in kit/: the manifest stays outside
 fi
 if [ -z "$DRY" ]; then
-  cp "$LAB/lab/mcstore/ct.ps1" "$LAB/lab/windows/go.ps1" "$R/kit/" || { say "ABORT: cannot copy guest scripts"; exit 2; }
-  say "=== run $TAG${MCOFF:+ mcoff=$MCOFF} hold $HOLD blob sha256 $(sha256sum "$R/kit/blob.bin" | cut -c1-16) lab $(cat "$LAB/COMMIT" 2>/dev/null | head -1)"
+  cp "$HERE/ct.ps1" "$LAB/lab/windows/go.ps1" "$R/kit/" || { say "ABORT: cannot copy guest scripts"; exit 2; }
+  say "=== run $TAG${MCOFF:+ mcoff=$MCOFF} hold $HOLD blob sha256 $(sha256sum "$R/kit/blob.bin" | cut -c1-16) lab $(cat "$LAB/COMMIT" 2>/dev/null | head -1) carve $(git -C "$HERE" rev-parse --short HEAD 2>/dev/null)"
   if ss -ltn | grep -qE '192\.168\.122\.1:6969 '; then say "ABORT before run begin: something already listens on 6969"; exit 3; fi
 fi
 
@@ -80,10 +81,9 @@ if [ -n "$DRY" ]; then echo "  winlab run begin mc-$TAG"; RUN=DRYRUN
 else RUN=$("$W" run begin "mc-$TAG" 2>>"$LOG" | tail -1); fi
 say "run id $RUN"
 [ -n "$RUN" ] || { say "ABORT: winlab run begin gave no run id"; exit 3; }
-if [ -n "$DRY" ]; then echo "  server up (cwd \$LAB): python3 lab/mcstore/ct_server.py --kit \$R/kit --log-dir \$R/log"
+if [ -n "$DRY" ]; then echo "  server up: python3 \$HERE/ct_server.py --kit \$R/kit --log-dir \$R/log"
 else
-  cd "$LAB" || exit 2
-  nohup python3 lab/mcstore/ct_server.py --kit "$R/kit" --log-dir "$R/log" >"$R/server.out" 2>&1 &
+  nohup python3 "$HERE/ct_server.py" --kit "$R/kit" --log-dir "$R/log" >"$R/server.out" 2>&1 &
   SERVER=$!; sleep 2
   if ! kill -0 "$SERVER" 2>/dev/null; then say "ABORT: server exited: $(tail -2 "$R/server.out")"; SERVER=""; finish; exit 3; fi
   say "server pid $SERVER: $(head -1 "$R/server.out")"
@@ -110,7 +110,7 @@ if [ "$MCOFF" = signin ]; then
   win vnc run-elevated "powershell -ep bypass -f C:\\ct.ps1 info"
   if ! wait_step ctinfo "${ni:-0}" 90; then
     say "no desktop answered after the restart; trying the sign-in helper"
-    "$SIGNIN_PY" "$LAB/lab/mcstore/guest_signin.py" >>"$LOG" 2>&1 || { say "ABORT: sign-in helper failed: $(tail -1 "$LOG")"; finish; exit 3; }
+    "$SIGNIN_PY" "$HERE/guest_signin.py" >>"$LOG" 2>&1 || { say "ABORT: sign-in helper failed: $(tail -1 "$LOG")"; finish; exit 3; }
     win vnc run "ipconfig /renew"; sleep 20
     win vnc run-elevated "powershell -ep bypass -f C:\\ct.ps1 info"
     wait_step ctinfo "${ni:-0}" 90 || { say "ABORT: the guest is not signed in after the restart"; finish; exit 4; }

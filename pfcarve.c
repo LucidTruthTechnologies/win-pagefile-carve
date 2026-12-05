@@ -1,8 +1,8 @@
 /* pfcarve - carve memory-compression-store pages out of a Windows 11 pagefile.
- * 2026-12-04. Build: gcc -O2 -Wall -Wextra -o pfcarve lab/mcstore/pfcarve.c
+ * 2026-12-04. Build: gcc -O2 -Wall -Wextra -o pfcarve pfcarve.c
  *
  * The store keeps each compressed 4 KiB page as one raw LZ4 block with no header, no length and no
- * end marker (measured on planted pages; see lab/mcstore/README.md). This program knows nothing
+ * end marker (measured on planted pages; see README.md). This program knows nothing
  * about any planted content. At every candidate offset it tries a strict decode that must produce
  * exactly 4096 bytes, and prints one line per block that decodes:
  *

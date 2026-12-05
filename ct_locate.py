@@ -2,7 +2,7 @@
 
 2026-12-04.
 
-    python3 lab/mcstore/ct_locate.py PAGEFILE --manifest manifest.json --blob blob.bin --out located.json
+    python3 ct_locate.py PAGEFILE --manifest manifest.json --blob blob.bin --out located.json
 
 Uses the planted content (this is the known-plaintext side of the study; the carver, pfcarve,
 uses none of it). Held-out pages (manifest set "test") are never read here.

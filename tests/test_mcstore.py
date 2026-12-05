@@ -15,8 +15,11 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-MC = ROOT / "lab" / "mcstore"
+MC = ROOT
 sys.path.insert(0, str(MC))
+# Real-file pages for the kit: the Python standard library this test runs under (present on any host
+# that can run the test).
+SRC = [str(Path(json.__file__).resolve().parent.parent)]
 import ct_pages  # noqa: E402
 import ct_score  # noqa: E402
 import lz4raw  # noqa: E402
@@ -27,7 +30,7 @@ PAGE = 4096
 @pytest.fixture(scope="module")
 def kit(tmp_path_factory):
     d = tmp_path_factory.mktemp("kit")
-    m = ct_pages.build("UNIT01", d, 270, 40, 40, 8, [str(ROOT / "src"), str(ROOT / "lab")])
+    m = ct_pages.build("UNIT01", d, 270, 40, 40, 8, SRC)
     return d, m, (d / "blob.bin").read_bytes()
 
 
@@ -37,9 +40,9 @@ def _page(blob, i):
 
 def test_blob_is_a_function_of_the_seed(kit, tmp_path):
     d, m, blob = kit
-    m2 = ct_pages.build("UNIT01", tmp_path / "again", 270, 40, 40, 8, [str(ROOT / "src"), str(ROOT / "lab")])
+    m2 = ct_pages.build("UNIT01", tmp_path / "again", 270, 40, 40, 8, SRC)
     assert m2["blob_sha256"] == m["blob_sha256"]
-    m3 = ct_pages.build("UNIT02", tmp_path / "other", 270, 40, 40, 8, [str(ROOT / "src"), str(ROOT / "lab")])
+    m3 = ct_pages.build("UNIT02", tmp_path / "other", 270, 40, 40, 8, SRC)
     assert m3["blob_sha256"] != m["blob_sha256"]
 
 

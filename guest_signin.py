@@ -2,7 +2,7 @@
 
 2026-12-04.
 
-    ~/.local/share/pipx/venvs/winlab/bin/python lab/mcstore/guest_signin.py [--settle SECONDS]
+    ~/.local/share/pipx/venvs/winlab/bin/python guest_signin.py [--settle SECONDS]
 
 Run it with winlab's own Python: it uses winlab's VNC session and the credential file winlab
 created for the guest (winlab.golden.CREDENTIAL). The lab guest stops at a sign-in screen

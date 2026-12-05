@@ -2,8 +2,8 @@
 # pf_extract.sh - copy pagefile.sys out of a WinLab acquisition's frozen disk.
 #
 # USAGE:
-#   lab/mcstore/pf_extract.sh RUN_ID RUNTAG [LABEL ...]
-#   lab/mcstore/pf_extract.sh -h | --help | -v | --version
+#   ./pf_extract.sh RUN_ID RUNTAG [LABEL ...]
+#   ./pf_extract.sh -h | --help | -v | --version
 #
 # DESCRIPTION:
 #   For each point (default: pre pressure post-shutdown) under WINLAB_ROOT/runs/RUN_ID/acq/, the
